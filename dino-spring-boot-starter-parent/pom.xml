@@ -6,11 +6,11 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.5.7</version>
+    <version>3.5.9</version>
   </parent>
   <groupId>cn.dinodev</groupId>
   <artifactId>dinodev-spring-boot-starter-parent</artifactId>
-  <version>3.5.7.0</version>
+  <version>3.5.9.0</version>
   <packaging>pom</packaging>
   <name>Dino Spring Boot Starter Parent</name>
   <description>dino-spring项目boot starter parent</description>
@@ -21,8 +21,8 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <java.version>21</java.version>
 
-    <dino-spring.version>3.5.7.0</dino-spring.version>
-    <spring-boot-dependencies.version>3.5.6</spring-boot-dependencies.version>
+    <dino-spring.version>3.5.9.0</dino-spring.version>
+    <spring-boot-dependencies.version>3.5.9</spring-boot-dependencies.version>
 
     <!-- plugin -->
     <central-publishing-maven-plugin.version>0.9.0</central-publishing-maven-plugin.version>
@@ -33,8 +33,8 @@
     <druid.version>1.2.27</druid.version>
 
     <!-- open api-->
-    <springdoc.version>2.8.13</springdoc.version>
-    <swagger3.version>2.2.37</swagger3.version>
+    <springdoc.version>3.0.1</springdoc.version>
+    <swagger3.version>2.2.41</swagger3.version>
     <weixin-java.version>4.7.7-20250915.094526</weixin-java.version>
   </properties>
 

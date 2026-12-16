@@ -28,7 +28,7 @@ import cn.dinodev.spring.core.sys.user.UserService;
  * @author Cody LU
  */
 
-public abstract interface LoginServiceBaseTenanted<U extends User<K>, K extends Serializable> {
+public interface LoginServiceBaseTenanted<U extends User<K>, K extends Serializable> {
 
   /**
    * UserService
@@ -98,7 +98,7 @@ public abstract interface LoginServiceBaseTenanted<U extends User<K>, K extends 
   default LoginAuthTenanted<U, K> loginAuth(Tenant tenant, U user, String plt, String guid) {
     Assert.notNull(user, Status.CODE.FAIL_USER_NOT_EXIST);
 
-    Assert.isTrue(user.getStatus().equals(Code.STATUS.OK.name().toLowerCase()), Status.CODE.FAIL_LOGIN_DENNY);
+    Assert.isTrue(Code.STATUS.OK.getName().equals(user.getStatus()), Status.CODE.FAIL_LOGIN_DENNY);
 
     var auth = this.newLoginAuth();
     auth.setUser(user);

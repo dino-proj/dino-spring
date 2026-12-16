@@ -1,3 +1,6 @@
+// Copyright 2024 dinosdev.cn.
+// SPDX-License-Identifier: Apache-2.0
+
 package cn.dinodev.spring.core.modules.login;
 
 import java.io.Serializable;
@@ -8,9 +11,27 @@ import cn.dinodev.spring.core.sys.token.TokenService;
 import cn.dinodev.spring.core.sys.user.UserService;
 import lombok.experimental.UtilityClass;
 
+/**
+ * 登录相关的工具方法
+ *
+ * @author Cody Lu
+ */
 @UtilityClass
 public final class LoginUtils {
 
+  /**
+   * 为用户生成登录令牌，填充登录认证信息，并触发登录回调
+   *
+   * @param <U> 用户类型
+   * @param <K> 用户ID类型
+   * @param user 登录用户
+   * @param plt 登录平台
+   * @param guid 设备标识
+   * @param auth 待填充的登录认证信息
+   * @param tokenService 令牌服务
+   * @param userService 用户服务
+   * @return 填充后的登录认证信息
+   */
   public static <U extends User<K>, K extends Serializable> LoginAuth<U, K> loginAuth(U user, String plt, String guid,
       LoginAuth<U, K> auth, TokenService tokenService, UserService<U, K> userService) {
     auth.setUser(user);

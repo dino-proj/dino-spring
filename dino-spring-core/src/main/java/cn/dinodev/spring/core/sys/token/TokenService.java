@@ -308,4 +308,24 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
       });
     }
   }
+
+  /**
+  * 清除指定用户的所有令牌，除了当前使用的令牌
+  *
+  * @param userId   用户ID，用于标识特定用户
+  * @param userType 用户类型，用于区分不同类型的用户（如管理员、普通用户等）
+  * @param exceptToken    当前需要保留的令牌，该令牌不会被删除
+  *
+  */
+  public void clearUserTokenExcept(String userId, String userType, String exceptToken) {
+    SelectSqlBuilder sqlBuilder = repository().newSelect().eq("user_id", userId).eq("user_type", userType);
+    List<TokenEntity> list = repository().queryList(sqlBuilder);
+    if (CollectionUtils.isNotEmpty(list)) {
+      list.forEach(t -> {
+        if (!t.getToken().equalsIgnoreCase(exceptToken)) {
+          this.removeById(t.getId());
+        }
+      });
+    }
+  }
 }

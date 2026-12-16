@@ -4,6 +4,7 @@
 package cn.dinodev.spring.commons.data;
 
 import java.io.Serializable;
+import java.util.function.Supplier;
 
 /**
  * 范围接口，定义了获取开始和结束值的通用方法
@@ -12,7 +13,7 @@ import java.io.Serializable;
  * @since 2022-03-07
  */
 
-public interface Range<T extends Serializable> extends Serializable {
+public interface Range<T extends Serializable> extends Supplier<T[]>, Serializable {
   /**
    * 开始
    * @return 返回开始值

@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>cn.dinodev</groupId>
   <artifactId>dinodev-dependencies-root</artifactId>
-  <version>3.5.9.0</version>
+  <version>3.5.16.0</version>
   <packaging>pom</packaging>
   <name>Dino Dependencies Root</name>
   <description>dino-dev的依赖版本管理</description>
@@ -16,57 +16,57 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <java.version>21</java.version>
 
-    <central-publishing-maven-plugin.version>0.9.0</central-publishing-maven-plugin.version>
+    <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
 
     <!-- managedDep common tools -->
-    <commons-lang3.version>3.20.0</commons-lang3.version>
-    <commons-collections4.version>4.5.0</commons-collections4.version>
-    <commons-codec.version>1.20.0</commons-codec.version>
+    <commons-lang3.version>3.22.0</commons-lang3.version>
+    <commons-collections4.version>4.6.0</commons-collections4.version>
+    <commons-codec.version>1.23.0</commons-codec.version>
 
-    <lombok.version>1.18.42</lombok.version>
+    <lombok.version>1.18.48</lombok.version>
     <easyexcel.version>4.0.3</easyexcel.version>
     <openhtml.version>1.0.10</openhtml.version>
-    <slf4j.version>2.0.17</slf4j.version>
+    <slf4j.version>2.0.20</slf4j.version>
 
     <!-- managedDep data persistent -->
     <jakarta.persistence.version>3.2.0</jakarta.persistence.version>
-    <druid.version>1.2.27</druid.version>
+    <druid.version>1.2.28</druid.version>
     <jedis.version>6.2.0</jedis.version>
-    <redisson.version>3.51.0</redisson.version>
-    <lettuce.version>6.8.1.RELEASE</lettuce.version>
-    <postgresql.version>42.7.8</postgresql.version>
+    <redisson.version>3.52.0</redisson.version>
+    <lettuce.version>6.9.0.RELEASE</lettuce.version>
+    <postgresql.version>42.7.15</postgresql.version>
 
     <!-- managedDep io -->
-    <minio.version>8.5.17</minio.version>
-    <qcloud-cos.version>5.6.255</qcloud-cos.version>
-    <httpclient5.version>5.5</httpclient5.version>
+    <minio.version>8.6.0</minio.version>
+    <qcloud-cos.version>5.6.283</qcloud-cos.version>
+    <httpclient5.version>5.7</httpclient5.version>
 
     <!-- managedDep servlet-api -->
     <servlet-api.version>6.1.0</servlet-api.version>
 
     <!-- managedDep weixin sdk -->
-    <weixin-java.version>4.7.7-20250915.094526</weixin-java.version>
+    <weixin-java.version>4.8.7.B</weixin-java.version>
 
     <!-- managedDep multimedia -->
-    <metadata-extractor.version>2.19.0</metadata-extractor.version>
-    <thumbnailator.version>0.4.20</thumbnailator.version>
-    <jave.version>3.5.0</jave.version>
+    <metadata-extractor.version>2.22.0</metadata-extractor.version>
+    <thumbnailator.version>0.4.21</thumbnailator.version>
+    <jave.version>3.6.0</jave.version>
     <image4j.version>0.7</image4j.version>
 
     <!-- managedDep crypto -->
-    <bcrypt.version>1.79</bcrypt.version>
+    <bcrypt.version>1.87</bcrypt.version>
 
     <!-- managedDep bean -->
     <mapstruct.version>1.6.3</mapstruct.version>
 
     <!-- managedDep Cloud service sdk -->
-    <ali-cloud-sms.version>4.2.0</ali-cloud-sms.version>
-    <tencent-cloud-sms.version>3.1.1281</tencent-cloud-sms.version>
+    <ali-cloud-sms.version>4.6.0</ali-cloud-sms.version>
+    <tencent-cloud-sms.version>3.1.1451</tencent-cloud-sms.version>
 
     <!-- test -->
-    <junit.version>5.11.3</junit.version>
-    <h2database.version>2.3.232</h2database.version>
-    <mockito.version>5.14.2</mockito.version>
+    <junit.version>5.14.5</junit.version>
+    <h2database.version>2.5.252</h2database.version>
+    <mockito.version>5.25.0</mockito.version>
   </properties>
 
   <dependencyManagement>

@@ -37,7 +37,7 @@ for proj in "dino-dependencies-root" "dino-spring-assembly" "dino-spring-boot-st
     mvn install -DskipTests
   done
 
-for proj in "dino-spring-cloud-starter-parent" "dino-spring-commons" "dino-spring-auth" "dino-spring-data" "dino-spring-core"
+for proj in "dino-spring-commons" "dino-spring-auth" "dino-spring-data" "dino-spring-core"
   do
     echo change "$proj" version to $NEW_VER
     cd "$CWD/../$proj"

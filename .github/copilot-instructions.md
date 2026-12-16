@@ -11,7 +11,7 @@
 - `dino-spring-data/`：数据访问层基础（`CrudRepositoryBase`、`EntityBase`、租户实体接口）
 - `dino-spring-assembly/`：项目聚合与打包配置
 - `dino-dependencies-root/`：统一依赖版本管理（BOM）
-- `dino-spring-boot-starter-parent/` 和 `dino-spring-cloud-starter-parent/`：Spring Boot/Cloud 父 POM
+- `dino-spring-boot-starter-parent/`：Spring Boot 父 POM
 
 ### 模块结构示例
 ```
@@ -31,9 +31,8 @@ dino-spring-core/src/main/java/cn/dinodev/spring/core/sys/tenant/
 - **文档生成**：基于 Springdoc（Swagger3）自动生成 REST API 文档
 - **JDK 要求**：最低版本 17，推荐 21（父 POM 默认 Java 21）
 - **Spring 版本**：
-  - Spring Boot: 3.5.7
-  - Spring Framework: 6.2.12
-  - Spring Cloud: 2025.0.0
+  - Spring Boot: 3.5.16
+  - Spring Framework: 6.2.19
 
 ## 多租户架构（核心特性）
 ### 上下文管理
@@ -97,7 +96,7 @@ public Response<Data> getData(Tenant tenant) { // 自动解析
   ```
 
 ## 重要文件与目录
-- `dino-spring-boot-starter-parent/pom.xml`：父 POM，定义依赖版本（Java 21、Spring Boot 3.5.7）
+- `dino-spring-boot-starter-parent/pom.xml`：父 POM，定义依赖版本（Java 21、Spring Boot 3.5.16）
 - `dino-dependencies-root/pom.xml`：BOM，管理所有模块版本
 - `dino-spring-core/src/main/java/cn/dinodev/spring/core/`：
   - `autoconfig/`：自动配置类（`WebMvcConfig`、`TenantArgumentResolver`）

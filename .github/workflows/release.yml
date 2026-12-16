@@ -44,10 +44,6 @@ on:
         description: 'Skip boot?'
         required: false
         type: boolean
-      dino_spring_cloud_starter_parent:
-        description: 'Skip cloud?'
-        required: false
-        type: boolean
       dino_spring_commons:
         description: 'Skip commons?'
         required: false
@@ -98,7 +94,6 @@ jobs:
             "dino-dependencies-root"
             "dino-spring-assembly"
             "dino-spring-boot-starter-parent"
-            "dino-spring-cloud-starter-parent"
             "dino-spring-commons"
             "dino-spring-data"
             "dino-spring-auth"
@@ -142,9 +137,6 @@ jobs:
           if [ "${{ github.event.inputs.dino_spring_boot_starter_parent }}" = true ]; then
             skip_projects+=("dino-spring-boot-starter-parent")
           fi
-          if [ "${{ github.event.inputs.dino_spring_cloud_starter_parent }}" = true ]; then
-            skip_projects+=("dino-spring-cloud-starter-parent")
-          fi
           if [ "${{ github.event.inputs.dino_spring_commons }}" = true ]; then
             skip_projects+=("dino-spring-commons")
           fi
@@ -161,7 +153,6 @@ jobs:
             "dino-dependencies-root"
             "dino-spring-assembly"
             "dino-spring-boot-starter-parent"
-            "dino-spring-cloud-starter-parent"
             "dino-spring-commons"
             "dino-spring-data"
             "dino-spring-auth"

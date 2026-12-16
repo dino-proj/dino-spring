@@ -12,7 +12,6 @@ projects=(
   "dino-dependencies-root"
   "dino-spring-assembly"
   "dino-spring-boot-starter-parent"
-  "dino-spring-cloud-starter-parent"
   "dino-spring-commons"
   "dino-spring-data"
   "dino-spring-auth"
@@ -26,7 +25,7 @@ for project in "${projects[@]}"; do
   # 输出开始打包信息
   echo "=============== 开始打包 $project ==============="
   # 执行mvn命令
-  mvn clean package install $MVN_OPT $BUILD_OPT
+  mvn clean install $MVN_OPT $BUILD_OPT
   # 返回到上一级目录
   cd ..
 done

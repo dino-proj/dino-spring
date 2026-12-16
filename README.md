@@ -24,7 +24,6 @@ Dino Spring用于快速构建前后端分离应用，支持微服务，多租户
 - **Java JDK:** >=17
 - **Spring Framework:** 6.2.19
 - **Spring Boot:** 3.5.16
-- **Spring Cloud:** 2025.0.3
 
 ## ✨ 内置模块
 

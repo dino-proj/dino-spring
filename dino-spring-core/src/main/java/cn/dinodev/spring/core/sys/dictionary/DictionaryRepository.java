@@ -8,6 +8,7 @@ import java.util.List;
 import cn.dinodev.spring.data.dao.CrudRepositoryBase;
 import org.springframework.data.jdbc.repository.query.Modifying;
 import org.springframework.data.jdbc.repository.query.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  *
@@ -21,7 +22,7 @@ public interface DictionaryRepository extends CrudRepositoryBase<DictionaryEntit
    * @param key
    * @return
    */
-  @Query("FROM DictItemEntity where key=:key ORDER BY orderNum")
+  @Query("SELECT * FROM sys_dictionary_item WHERE key = :key ORDER BY order_num")
   List<DictItemEntity> listDictItems(String key);
 
   /**
@@ -30,7 +31,7 @@ public interface DictionaryRepository extends CrudRepositoryBase<DictionaryEntit
    * @param code
    * @return
    */
-  @Query("FROM DictItemEntity where key=:key and code=:code")
+  @Query("SELECT * FROM sys_dictionary_item WHERE key = :key AND item_code = :code")
   DictItemEntity getDictItem(String key, String code);
 
   /**
@@ -40,7 +41,8 @@ public interface DictionaryRepository extends CrudRepositoryBase<DictionaryEntit
    * @return
    */
   @Modifying
-  @Query("DELETE FROM DictItemEntity where key=:key and code=:code")
+  @Transactional(rollbackFor = Exception.class)
+  @Query("DELETE FROM sys_dictionary_item WHERE key = :key AND item_code = :code")
   long deleteDictItem(String key, String code);
 
   /**
@@ -49,6 +51,7 @@ public interface DictionaryRepository extends CrudRepositoryBase<DictionaryEntit
    * @return
    */
   @Modifying
-  @Query("DELETE FROM DictItemEntity where key=:key")
+  @Transactional(rollbackFor = Exception.class)
+  @Query("DELETE FROM sys_dictionary_item WHERE key = :key")
   long deleteDictItems(String key);
 }

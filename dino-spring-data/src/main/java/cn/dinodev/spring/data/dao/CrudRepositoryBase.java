@@ -63,7 +63,7 @@ public interface CrudRepositoryBase<T, K extends Serializable>
    */
   @Modifying
   @Transactional(rollbackFor = Exception.class)
-  @Query("UPDATE #{#entityName} e SET e.status=:status WHERE e.id in :ids")
+  @Query("UPDATE #{#tableName} SET status = :status WHERE id IN (:ids)")
   int updateStatusByIds(@Param("ids") Collection<K> ids, @Param("status") String status);
 
   /**
@@ -74,13 +74,13 @@ public interface CrudRepositoryBase<T, K extends Serializable>
    */
   @Modifying
   @Transactional(rollbackFor = Exception.class)
-  @Query("UPDATE #{#entityName} e SET e.status=:status WHERE e.id = :id")
+  @Query("UPDATE #{#tableName} SET status = :status WHERE id = :id")
   int updateStatusById(@Param("id") K id, @Param("status") String status);
 
   /**
    * 查询状态为‘ok’的记录数量
    * @return
    */
-  @Query("SELECT count(1) AS cnt FROM #{#entityName} e WHERE e.status='ok'")
+  @Query("SELECT count(1) AS cnt FROM #{#tableName} WHERE status = 'ok'")
   int countOk();
 }

@@ -22,7 +22,7 @@ public interface ActionGroupRepository extends CrudRepositoryBase<ActionGroupEnt
    * @param class1
    * @return
    */
-  @Query("FROM ActionGroupEntity a where a.userType is null or a.userType = :userType")
+  @Query("SELECT * FROM iam_action_group WHERE user_type IS NULL OR user_type = :userType")
   List<ActionGroupVo> findAllByUserType(String userType, Class<ActionGroupVo> class1);
 
 }

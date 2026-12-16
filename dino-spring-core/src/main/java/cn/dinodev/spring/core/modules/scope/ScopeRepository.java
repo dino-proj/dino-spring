@@ -21,6 +21,6 @@ public interface ScopeRepository extends CrudRepositoryBase<ScopeEntity, Long> {
    * @param hash
    * @return
    */
-  @Query("SELECT e.id FROM #{#entityName} e WHERE e.ruleHash = :hash")
+  @Query("SELECT id FROM sys_scope WHERE rule_hash = :hash")
   Optional<Long> getByRuleHash(String hash);
 }

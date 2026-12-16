@@ -29,7 +29,7 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @param userType
    * @return
    */
-  @Query("FROM #{#entityName} e WHERE e.mobile=:mobile and e.tenantId=:tenantId and e.userType=:userType")
+  @Query("SELECT * FROM #{#tableName} WHERE mobile = :mobile AND tenant_id = :tenantId AND user_type = :userType")
   Optional<T> findUserByMobile(String tenantId, String mobile, UserType userType);
 
   /**
@@ -38,7 +38,7 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @param mobile
    * @return
    */
-  @Query("FROM #{#entityName} e WHERE e.mobile=:mobile and e.tenantId=:tenantId")
+  @Query("SELECT * FROM #{#tableName} WHERE mobile = :mobile AND tenant_id = :tenantId")
   Optional<T> findUserByMobile(String tenantId, String mobile);
 
   /**
@@ -48,7 +48,7 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @param userType
    * @return
    */
-  @Query("FROM #{#entityName} e WHERE e.loginName=:username and e.tenantId=:tenantId and e.userType=:userType")
+  @Query("SELECT * FROM #{#tableName} WHERE login_name = :username AND tenant_id = :tenantId AND user_type = :userType")
   Optional<T> findUserByLoginName(String tenantId, String username, UserType userType);
 
   /**
@@ -57,7 +57,7 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @param username
    * @return
    */
-  @Query("FROM #{#entityName} e WHERE e.loginName=:username and e.tenantId=:tenantId")
+  @Query("SELECT * FROM #{#tableName} WHERE login_name = :username AND tenant_id = :tenantId")
   Optional<T> findUserByLoginName(String tenantId, String username);
 
   /**
@@ -67,6 +67,6 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    */
   @Transactional(rollbackFor = Exception.class)
   @Modifying
-  @Query("UPDATE #{#entityName} e set lastLoginAt = now() WHERE e.id=:id and e.tenantId=:tenantId")
+  @Query("UPDATE #{#tableName} SET last_login_at = now() WHERE id = :id AND tenant_id = :tenantId")
   void updateLastLogin(String tenantId, K id);
 }

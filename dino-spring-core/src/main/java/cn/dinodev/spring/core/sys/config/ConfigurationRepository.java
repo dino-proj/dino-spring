@@ -3,6 +3,7 @@
 
 package cn.dinodev.spring.core.sys.config;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,8 +31,19 @@ public interface ConfigurationRepository<T extends Configuration> extends CrudRe
    * @param scopes
    * @return
    */
-  @Query("FROM #{#entityName} c WHERE c.tenantId = :tenantId and c.key = :key and c.scope in :scopes")
-  List<T> queryPropertiesByKeyInScope(String tenantId, String key, @Nonnull Scope... scopes);
+  default List<T> queryPropertiesByKeyInScope(String tenantId, String key, @Nonnull Scope... scopes) {
+    return queryPropertiesByKeyInScopeNames(tenantId, key, scopeNames(scopes));
+  }
+
+  /**
+   * 根据Key查询一组属性
+   * @param tenantId
+   * @param key
+   * @param scopeNames Scope名称集合
+   * @return
+   */
+  @Query("SELECT * FROM #{#tableName} WHERE tenant_id = :tenantId AND conf_key = :key AND scope IN (:scopeNames)")
+  List<T> queryPropertiesByKeyInScopeNames(String tenantId, String key, List<String> scopeNames);
 
   /**
    * 查询一个属性
@@ -53,8 +65,28 @@ public interface ConfigurationRepository<T extends Configuration> extends CrudRe
    * @param scopes
    * @return
    */
-  @Query("FROM #{#entityName} c WHERE tenantId = :tenantId and key like :group% and scope in :scopes")
-  List<T> queryPropertiesByGroupInScope(String tenantId, String group, @Nonnull Scope... scopes);
+  default List<T> queryPropertiesByGroupInScope(String tenantId, String group, @Nonnull Scope... scopes) {
+    return queryPropertiesByKeyPatternInScopeNames(tenantId, group + "%", scopeNames(scopes));
+  }
+
+  /**
+   * 获取Key匹配指定模式的配置
+   * @param tenantId
+   * @param keyPattern LIKE 匹配模式
+   * @param scopeNames Scope名称集合
+   * @return
+   */
+  @Query("SELECT * FROM #{#tableName} WHERE tenant_id = :tenantId AND conf_key LIKE :keyPattern AND scope IN (:scopeNames)")
+  List<T> queryPropertiesByKeyPatternInScopeNames(String tenantId, String keyPattern, List<String> scopeNames);
+
+  /**
+   * 将Scope转换为名称列表，用于SQL参数绑定
+   * @param scopes
+   * @return
+   */
+  private static List<String> scopeNames(Scope... scopes) {
+    return Arrays.stream(scopes).map(Scope::getName).toList();
+  }
 
   /**
    * 查询属性，并放入Map

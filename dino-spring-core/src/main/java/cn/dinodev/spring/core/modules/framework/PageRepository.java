@@ -21,7 +21,7 @@ public interface PageRepository extends CrudRepositoryBase<PageEntity, Long> {
    * @param templateName
    * @return
    */
-  @Query("FROM PageEntity p WHERE p.tenantId = :tenantId AND p.templateName = :templateName")
+  @Query("SELECT * FROM sys_frame_page WHERE tenant_id = :tenantId AND template_name = :templateName")
   Optional<PageEntity> getOneByTemplateName(String tenantId, String templateName);
 
   /**
@@ -30,6 +30,6 @@ public interface PageRepository extends CrudRepositoryBase<PageEntity, Long> {
    * @param id
    * @return
    */
-  @Query("FROM PageEntity p WHERE p.tenantId = :tenantId AND p.id = :id")
+  @Query("SELECT * FROM sys_frame_page WHERE tenant_id = :tenantId AND id = :id")
   Optional<PageEntity> getOneById(String tenantId, Long id);
 }

@@ -22,7 +22,7 @@ public interface TenantRepository extends CrudRepositoryBase<TenantEntity, Strin
    * @param domain
    * @return
    */
-  @Query("FROM #{#entityName} e WHERE e.customDomain = :domain")
+  @Query("SELECT * FROM sys_tenant WHERE custom_domain = :domain")
   Optional<TenantEntity> getByDomain(@Nonnull String domain);
 
   /**
@@ -30,6 +30,6 @@ public interface TenantRepository extends CrudRepositoryBase<TenantEntity, Strin
    * @param code
    * @return
    */
-  @Query("FROM #{#entityName} e WHERE e.code = :code")
+  @Query("SELECT * FROM sys_tenant WHERE code = :code")
   Optional<TenantEntity> getByCode(@Nonnull String code);
 }

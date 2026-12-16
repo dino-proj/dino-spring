@@ -5,6 +5,7 @@ import java.util.Optional;
 import cn.dinodev.spring.data.dao.CrudRepositoryBase;
 import org.springframework.data.jdbc.repository.query.Modifying;
 import org.springframework.data.jdbc.repository.query.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  *
@@ -24,7 +25,8 @@ public interface WalletRepository
    * @return
    */
   @Modifying
-  @Query("UPDATE #{#entityName} e SET e.balance = :balance, e.version = e.version + 1 WHERE e.id = :accountId AND e.version = :oldVersion")
+  @Transactional(rollbackFor = Exception.class)
+  @Query("UPDATE sys_wallet SET balance = :balance, version = version + 1 WHERE id = :accountId AND version = :oldVersion")
   int updateBalance(Long accountId, Long balance, Long oldVersion);
 
   /**
@@ -33,6 +35,6 @@ public interface WalletRepository
    * @param walletType
    * @return
    */
-  @Query("FROM #{#entityName} e WHERE e.ownerId = :ownerId AND e.type = :walletType")
+  @Query("SELECT * FROM sys_wallet WHERE owner_id = :ownerId AND type = :walletType")
   Optional<WalletEntity> findByOwnerId(String ownerId, String walletType);
 }

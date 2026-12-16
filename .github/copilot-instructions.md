@@ -10,7 +10,6 @@
 - `dino-spring-commons/`：通用工具（`DinoContext`、`ContextHelper`、响应对象、类型转换）
 - `dino-spring-data/`：数据访问层基础（`CrudRepositoryBase`、`EntityBase`、租户实体接口）
 - `dino-spring-pmd/`：PMD 代码检查规则集（父 POM 的 maven-pmd-plugin 使用）
-- `dino-dependencies-root/`：统一依赖版本管理（BOM）
 - `dino-spring-boot-starter-parent/`：Spring Boot 父 POM
 
 ### 模块结构示例
@@ -97,7 +96,6 @@ public Response<Data> getData(Tenant tenant) { // 自动解析
 
 ## 重要文件与目录
 - `dino-spring-boot-starter-parent/pom.xml`：父 POM，定义依赖版本（Java 21、Spring Boot 3.5.16）
-- `dino-dependencies-root/pom.xml`：BOM，管理所有模块版本
 - `dino-spring-core/src/main/java/cn/dinodev/spring/core/`：
   - `autoconfig/`：自动配置类（`WebMvcConfig`、`TenantArgumentResolver`）
   - `sys/tenant/`：租户模块（Entity、Service、Repository、ControllerBase）

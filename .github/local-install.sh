@@ -9,7 +9,6 @@ MVN_OPT='--errors --no-transfer-progress --batch-mode'
 BUILD_OPT='-Dmaven.test.skip=true -P publish'
 
 projects=(
-  "dino-dependencies-root"
   "dino-spring-pmd"
   "dino-spring-boot-starter-parent"
   "dino-spring-commons"

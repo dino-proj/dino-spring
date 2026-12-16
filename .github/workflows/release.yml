@@ -32,10 +32,6 @@ on:
           - published
           - uploaded
           - validated
-      dino_dependencies_root:
-        description: 'Skip dependencies?'
-        required: false
-        type: boolean
       dino_spring_pmd:
         description: 'Skip pmd?'
         required: false
@@ -91,7 +87,6 @@ jobs:
           echo "${{ secrets.MVN_SETTINGS_SECURITY }}" > /home/runner/.m2/settings-security.xml
           # 定义项目数组
           projects=(
-            "dino-dependencies-root"
             "dino-spring-pmd"
             "dino-spring-boot-starter-parent"
             "dino-spring-commons"
@@ -128,9 +123,6 @@ jobs:
 
           # 从用户输入中获取skip_projects变量
           skip_projects=()
-          if [ "${{ github.event.inputs.dino_dependencies_root }}" = true ]; then
-            skip_projects+=("dino-dependencies-root")
-          fi
           if [ "${{ github.event.inputs.dino_spring_pmd }}" = true ]; then
             skip_projects+=("dino-spring-pmd")
           fi
@@ -150,7 +142,6 @@ jobs:
           echo "=============== 开始发布到Maven中央仓库 ==============="
           # 定义项目数组
           projects=(
-            "dino-dependencies-root"
             "dino-spring-pmd"
             "dino-spring-boot-starter-parent"
             "dino-spring-commons"

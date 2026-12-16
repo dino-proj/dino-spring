@@ -31,7 +31,36 @@
     <mapstruct.version>1.6.3</mapstruct.version>
     <lombok.version>1.18.48</lombok.version>
 
+    <!--
+      以下为 Spring Boot 未管理的依赖版本。
+      Spring Boot 已管理的依赖（commons-lang3、postgresql、lettuce、junit 等）不要在此声明，
+      统一使用 Spring Boot 的版本；属性名也不要与 spring-boot-dependencies 重名，否则会覆盖 Boot 的版本。
+    -->
+    <!-- common tools -->
+    <commons-collections4.version>4.6.0</commons-collections4.version>
+    <easyexcel.version>4.0.3</easyexcel.version>
+    <openhtml.version>1.0.10</openhtml.version>
+
+    <!-- data persistent -->
     <druid.version>1.2.28</druid.version>
+    <redisson.version>3.52.0</redisson.version>
+
+    <!-- io -->
+    <minio.version>8.5.17</minio.version>
+    <qcloud-cos.version>5.6.283</qcloud-cos.version>
+
+    <!-- multimedia -->
+    <metadata-extractor.version>2.22.0</metadata-extractor.version>
+    <thumbnailator.version>0.4.21</thumbnailator.version>
+    <jave.version>3.6.0</jave.version>
+    <image4j.version>0.7</image4j.version>
+
+    <!-- crypto -->
+    <bcrypt.version>1.87</bcrypt.version>
+
+    <!-- cloud service sdk -->
+    <ali-cloud-sms.version>4.6.0</ali-cloud-sms.version>
+    <tencent-cloud-sms.version>3.1.1451</tencent-cloud-sms.version>
 
     <!-- open api-->
     <springdoc.version>2.8.17</springdoc.version>
@@ -41,19 +70,168 @@
 
   <dependencyManagement>
     <dependencies>
+      <!-- common tools -->
       <dependency>
-        <groupId>cn.dinodev</groupId>
-        <artifactId>dinodev-dependencies-root</artifactId>
-        <version>${dino-spring.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
+        <groupId>org.apache.commons</groupId>
+        <artifactId>commons-collections4</artifactId>
+        <version>${commons-collections4.version}</version>
       </dependency>
 
-      <!-- database-pool starter -->
+      <!-- tools-excel -->
+      <dependency>
+        <groupId>com.alibaba</groupId>
+        <artifactId>easyexcel</artifactId>
+        <version>${easyexcel.version}</version>
+      </dependency>
+
+      <!-- tools-pdf -->
+      <dependency>
+        <groupId>com.openhtmltopdf</groupId>
+        <artifactId>openhtmltopdf-pdfbox</artifactId>
+        <version>${openhtml.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.openhtmltopdf</groupId>
+        <artifactId>openhtmltopdf-svg-support</artifactId>
+        <version>${openhtml.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.openhtmltopdf</groupId>
+        <artifactId>openhtmltopdf-mathml-support</artifactId>
+        <version>${openhtml.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.openhtmltopdf</groupId>
+        <artifactId>openhtmltopdf-latex-support</artifactId>
+        <version>${openhtml.version}</version>
+      </dependency>
+
+      <!-- tools-multimedia -->
+      <dependency>
+        <groupId>com.drewnoakes</groupId>
+        <artifactId>metadata-extractor</artifactId>
+        <version>${metadata-extractor.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>net.coobird</groupId>
+        <artifactId>thumbnailator</artifactId>
+        <version>${thumbnailator.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jclarion</groupId>
+        <artifactId>image4j</artifactId>
+        <version>${image4j.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ws.schild</groupId>
+        <artifactId>jave-core</artifactId>
+        <version>${jave.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ws.schild</groupId>
+        <artifactId>jave-nativebin-win64</artifactId>
+        <version>${jave.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ws.schild</groupId>
+        <artifactId>jave-nativebin-linux64</artifactId>
+        <version>${jave.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ws.schild</groupId>
+        <artifactId>jave-nativebin-osx64</artifactId>
+        <version>${jave.version}</version>
+      </dependency>
+
+      <!-- database-pool -->
+      <dependency>
+        <groupId>com.alibaba</groupId>
+        <artifactId>druid</artifactId>
+        <version>${druid.version}</version>
+      </dependency>
       <dependency>
         <groupId>com.alibaba</groupId>
         <artifactId>druid-spring-boot-starter</artifactId>
         <version>${druid.version}</version>
+      </dependency>
+
+      <!-- cache-redisson -->
+      <dependency>
+        <groupId>org.redisson</groupId>
+        <artifactId>redisson-spring-boot-starter</artifactId>
+        <version>${redisson.version}</version>
+      </dependency>
+
+      <!-- crypto-bouncycastle -->
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcprov-jdk18on</artifactId>
+        <version>${bcrypt.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcpkix-jdk18on</artifactId>
+        <version>${bcrypt.version}</version>
+      </dependency>
+
+      <!-- bean-mapstruct -->
+      <dependency>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct</artifactId>
+        <version>${mapstruct.version}</version>
+      </dependency>
+
+      <!-- filesystem-minio -->
+      <dependency>
+        <groupId>io.minio</groupId>
+        <artifactId>minio</artifactId>
+        <version>${minio.version}</version>
+      </dependency>
+      <!-- filesystem-tencent-cloud-cos -->
+      <dependency>
+        <groupId>com.qcloud</groupId>
+        <artifactId>cos_api</artifactId>
+        <version>${qcloud-cos.version}</version>
+      </dependency>
+
+      <!-- tools-weixin-java-sdk -->
+      <dependency>
+        <groupId>com.github.binarywang</groupId>
+        <artifactId>weixin-java-mp</artifactId>
+        <version>${weixin-java.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.github.binarywang</groupId>
+        <artifactId>weixin-java-pay</artifactId>
+        <version>${weixin-java.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.github.binarywang</groupId>
+        <artifactId>weixin-java-miniapp</artifactId>
+        <version>${weixin-java.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.github.binarywang</groupId>
+        <artifactId>weixin-java-cp</artifactId>
+        <version>${weixin-java.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.github.binarywang</groupId>
+        <artifactId>weixin-java-open</artifactId>
+        <version>${weixin-java.version}</version>
+      </dependency>
+
+      <!-- cloud-aliyun-sms -->
+      <dependency>
+        <groupId>com.aliyun</groupId>
+        <artifactId>dysmsapi20170525</artifactId>
+        <version>${ali-cloud-sms.version}</version>
+      </dependency>
+      <!-- cloud-tencent-sms -->
+      <dependency>
+        <groupId>com.tencentcloudapi</groupId>
+        <artifactId>tencentcloud-sdk-java-sms</artifactId>
+        <version>${tencent-cloud-sms.version}</version>
       </dependency>
 
       <!-- openAPI-->

@@ -36,8 +36,8 @@ on:
         description: 'Skip dependencies?'
         required: false
         type: boolean
-      dino_spring_assembly:
-        description: 'Skip assembly?'
+      dino_spring_pmd:
+        description: 'Skip pmd?'
         required: false
         type: boolean
       dino_spring_boot_starter_parent:
@@ -92,7 +92,7 @@ jobs:
           # 定义项目数组
           projects=(
             "dino-dependencies-root"
-            "dino-spring-assembly"
+            "dino-spring-pmd"
             "dino-spring-boot-starter-parent"
             "dino-spring-commons"
             "dino-spring-data"
@@ -131,8 +131,8 @@ jobs:
           if [ "${{ github.event.inputs.dino_dependencies_root }}" = true ]; then
             skip_projects+=("dino-dependencies-root")
           fi
-          if [ "${{ github.event.inputs.dino_spring_assembly }}" = true ]; then
-            skip_projects+=("dino-spring-assembly")
+          if [ "${{ github.event.inputs.dino_spring_pmd }}" = true ]; then
+            skip_projects+=("dino-spring-pmd")
           fi
           if [ "${{ github.event.inputs.dino_spring_boot_starter_parent }}" = true ]; then
             skip_projects+=("dino-spring-boot-starter-parent")
@@ -151,7 +151,7 @@ jobs:
           # 定义项目数组
           projects=(
             "dino-dependencies-root"
-            "dino-spring-assembly"
+            "dino-spring-pmd"
             "dino-spring-boot-starter-parent"
             "dino-spring-commons"
             "dino-spring-data"

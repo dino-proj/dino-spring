@@ -27,7 +27,7 @@ fi
 
 NEW_VER=$1
 
-for proj in "dino-dependencies-root" "dino-spring-assembly" "dino-spring-boot-starter-parent"
+for proj in "dino-dependencies-root" "dino-spring-pmd" "dino-spring-boot-starter-parent"
   do
     echo change "$proj" version to $NEW_VER
     cd "$CWD/../$proj"

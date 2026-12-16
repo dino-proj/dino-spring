@@ -10,7 +10,7 @@ BUILD_OPT='-Dmaven.test.skip=true -P publish'
 
 projects=(
   "dino-dependencies-root"
-  "dino-spring-assembly"
+  "dino-spring-pmd"
   "dino-spring-boot-starter-parent"
   "dino-spring-commons"
   "dino-spring-data"

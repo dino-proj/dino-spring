@@ -24,8 +24,8 @@ deploy:
     - echo "=============== 开始部署 dino-dependencies-root  ==============="
     - mvn clean deploy $MVN_OPT $BUILD_OPT $DEPLOY_OPT
     - cd ..
-    - cd dino-spring-assembly
-    - echo "=============== 开始部署 dino-spring-assembly  ==============="
+    - cd dino-spring-pmd
+    - echo "=============== 开始部署 dino-spring-pmd  ==============="
     - mvn clean deploy $MVN_OPT $BUILD_OPT $DEPLOY_OPT
     - cd ..
     - cd dino-spring-boot-starter-parent

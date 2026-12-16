@@ -9,7 +9,7 @@
 - `dino-spring-auth/`：JWT 认证与权限管理，集成 Spring Security
 - `dino-spring-commons/`：通用工具（`DinoContext`、`ContextHelper`、响应对象、类型转换）
 - `dino-spring-data/`：数据访问层基础（`CrudRepositoryBase`、`EntityBase`、租户实体接口）
-- `dino-spring-assembly/`：项目聚合与打包配置
+- `dino-spring-pmd/`：PMD 代码检查规则集（父 POM 的 maven-pmd-plugin 使用）
 - `dino-dependencies-root/`：统一依赖版本管理（BOM）
 - `dino-spring-boot-starter-parent/`：Spring Boot 父 POM
 

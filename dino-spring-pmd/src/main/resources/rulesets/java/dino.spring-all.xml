@@ -2,7 +2,7 @@
 <ruleset name="DinospringJavaRule" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 http://pmd.sourceforge.net/ruleset_2_0_0.xsd">
-  <description>Dinospring Java规则(基于阿里巴巴开发手册)配置</description>
+  <description>Dino Spring Java代码检查规则，基于PMD内置规则分类</description>
   <!-- 配置忽略检查的路径，注意以绝对路径匹配，语法为正则表达式 -->
   <exclude-pattern>.*/\.mvn/.*</exclude-pattern>
   <exclude-pattern>.*/target/.*</exclude-pattern>
@@ -32,6 +32,10 @@
     <exclude name="ShortMethodName" />
     <exclude name="ShortClassName" />
     <exclude name="GenericsNaming" />
+    <!-- PMD 7.17 起替代已废弃的 GenericsNaming -->
+    <exclude name="TypeParameterNamingConventions" />
+    <!-- 与在使用处就近声明变量的写法冲突 -->
+    <exclude name="LocalVariableDeclarationShouldBeAtStartOfBlock" />
     <exclude name="LinguisticNaming" />
     <exclude name="AtLeastOneConstructor" />
     <exclude name="LongVariable" />
@@ -64,6 +68,8 @@
   </rule>
 
   <rule ref="category/java/design.xml">
+    <!-- 非 public 嵌套类的 public 成员常供 Jackson 等反射框架使用 -->
+    <exclude name="PublicMemberInNonPublicType" />
     <exclude name="LoosePackageCoupling" />
     <exclude name="TooManyMethods" />
     <exclude name="TooManyFields" />
@@ -117,6 +123,10 @@
     <exclude name="AvoidLiteralsInIfCondition" />
     <exclude name="ConstructorCallsOverridableMethod" />
     <exclude name="AvoidDuplicateLiterals" />
+    <!-- PMD 7.x 由 design 移至 errorprone，沿用原排除 -->
+    <exclude name="AvoidCatchingGenericException" />
+    <!-- 实体与接口统一使用 java.util.Date -->
+    <exclude name="ReplaceJavaUtilDate" />
   </rule>
   <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals">
     <properties>

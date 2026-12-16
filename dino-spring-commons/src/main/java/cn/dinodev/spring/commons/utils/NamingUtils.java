@@ -74,6 +74,7 @@ public class NamingUtils {
    * @param name
    * @return
    */
+  @SuppressWarnings("PMD.AvoidDeeplyNestedIfStmts")
   public static String toSnake(String name) {
     if (name == null) {
       return name;

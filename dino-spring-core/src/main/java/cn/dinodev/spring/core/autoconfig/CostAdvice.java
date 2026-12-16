@@ -44,7 +44,6 @@ public class CostAdvice {
    * @throws Throwable 方法执行异常
    */
   @Around("costPointcut()")
-  @SuppressWarnings("PMD.AvoidRethrowingException")
   public Object doAround(ProceedingJoinPoint joinPoint) throws Throwable {
     long start = System.currentTimeMillis();
     try {

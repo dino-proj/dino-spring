@@ -179,7 +179,8 @@ public class DinoJdbcRepositoryBase<T, K> extends SimpleJdbcRepository<T, K> imp
         int rowNum = 0;
         while (rs.next()) {
           MK key = TypeUtils.cast(JdbcUtils.getResultSetValue(rs, keyIndex, keyClass));
-          MV value = mapper.mapRow(rs, rowNum++);
+          MV value = mapper.mapRow(rs, rowNum);
+          rowNum++;
           result.put(key, value);
         }
         return result;

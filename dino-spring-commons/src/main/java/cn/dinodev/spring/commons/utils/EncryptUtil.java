@@ -62,8 +62,8 @@ public class EncryptUtil {
       Mac hmacSha256 = Mac.getInstance(HMAC_SHA256);
       byte[] keyBytes = userSecretKey.getBytes(StandardCharsets.UTF_8);
       hmacSha256.init(new SecretKeySpec(keyBytes, 0, keyBytes.length, HMAC_SHA256));
-      String encryptStr = DigestUtils.md5Hex(hmacSha256.doFinal((uid + timestamp + osKey).getBytes("UTF-8")));
-      return Base64.getEncoder().encodeToString(encryptStr.getBytes());
+      String encryptStr = DigestUtils.md5Hex(hmacSha256.doFinal((uid + timestamp + osKey).getBytes(StandardCharsets.UTF_8)));
+      return Base64.getEncoder().encodeToString(encryptStr.getBytes(StandardCharsets.UTF_8));
     } catch (Exception e) {
       log.error("User sign generation failed", e);
       return null;
@@ -87,7 +87,7 @@ public class EncryptUtil {
       hmacSha256.init(new SecretKeySpec(keyBytes, 0, keyBytes.length, HMAC_SHA256));
       String encryptStr = DigestUtils
           .md5Hex(hmacSha256.doFinal((uid + timestamp + osKey).getBytes(StandardCharsets.UTF_8)));
-      return sign.equals(Base64.getEncoder().encodeToString(encryptStr.getBytes()));
+      return sign.equals(Base64.getEncoder().encodeToString(encryptStr.getBytes(StandardCharsets.UTF_8)));
     } catch (Exception e) {
       log.error("User sign check failed", e);
     }

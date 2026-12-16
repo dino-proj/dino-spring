@@ -101,6 +101,7 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
    * 在创建值之前调用
    * @param entity 实体对象
    */
+  @SuppressWarnings("PMD.AvoidDeeplyNestedIfStmts")
   protected void beforeSaveEntity(T entity) {
     if (entity instanceof EntityBase) {
       var now = new Date();

@@ -87,7 +87,7 @@ public class AuthzCheckerPermission extends AbstractAuthzChecker<CheckPermission
     if (predicates.size() == 1) {
       return new PermissionAnnoPredicate(predicates.get(0), subjectTypes, exclueSubjectTypes, exclueRoles);
     }
-    if (Logic.ALL.equals(permissionAnno.logic())) {
+    if (Logic.ALL == permissionAnno.logic()) {
       return new PermissionAnnoPredicate(Predicates.and(predicates), subjectTypes, exclueSubjectTypes, exclueRoles);
     } else {
       return new PermissionAnnoPredicate(Predicates.or(predicates), subjectTypes, exclueSubjectTypes, exclueRoles);

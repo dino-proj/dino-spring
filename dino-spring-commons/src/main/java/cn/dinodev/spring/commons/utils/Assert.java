@@ -628,14 +628,14 @@ public class Assert {
    * @param statusSupplier 断言失败时使用的异常状态供应者
    * @throws BusinessException 如果类不可赋值
    */
-  public static void isAssignable(final @Nonnull Class<?> superType, final @Nullable Class<?> subType,
+  public static void isAssignable(@Nonnull final Class<?> superType, @Nullable final Class<?> subType,
       @Nonnull Supplier<Status> statusSupplier) {
     if (subType == null || !superType.isAssignableFrom(subType)) {
       assignableCheckFailed(superType, subType, nullSafeGet(statusSupplier));
     }
   }
 
-  private static void instanceCheckFailed(final Class<?> type, final @Nullable Object obj, @Nonnull Status status) {
+  private static void instanceCheckFailed(final Class<?> type, @Nullable final Object obj, @Nonnull Status status) {
     String msg = status.getMsg();
     String className = obj != null ? obj.getClass().getName() : "null";
     String result = "";
@@ -654,7 +654,7 @@ public class Assert {
     throw BusinessException.of(Status.fail(status.getCode(), result));
   }
 
-  private static void assignableCheckFailed(final Class<?> superType, final @Nullable Class<?> subType,
+  private static void assignableCheckFailed(final Class<?> superType, @Nullable final Class<?> subType,
       @Nonnull Status status) {
     String msg = status.getMsg();
     String result = "";
@@ -677,12 +677,12 @@ public class Assert {
     return msg.endsWith(":") || msg.endsWith(";") || msg.endsWith(",") || msg.endsWith(".");
   }
 
-  private static String messageWithTypeName(final String msg, final @Nullable Object typeName) {
+  private static String messageWithTypeName(final String msg, @Nullable final Object typeName) {
     return msg + (msg.endsWith(" ") ? "" : ": ") + typeName;
   }
 
   @Nullable
-  private static <T> T nullSafeGet(final @Nullable Supplier<T> messageSupplier) {
+  private static <T> T nullSafeGet(@Nullable final Supplier<T> messageSupplier) {
     return messageSupplier != null ? messageSupplier.get() : null;
   }
 

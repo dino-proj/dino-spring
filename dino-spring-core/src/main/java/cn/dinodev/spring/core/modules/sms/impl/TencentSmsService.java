@@ -53,8 +53,6 @@ public class TencentSmsService extends SmsServiceBase {
     if (!(templateParams instanceof Collection)) {
       throw new IllegalArgumentException("templateParams must be a Collection");
     }
-    var templateParamsList = (Collection<?>) templateParams;
-
     var failedMobiles = new ArrayList<String>();
     var tencentSmsProperties = this.smsModuleProperties.getTencent();
     // CAM密匙查询: https://console.tencentcloud.com/cam/capi
@@ -91,7 +89,7 @@ public class TencentSmsService extends SmsServiceBase {
 
     // 设置发送手机号
     req.setPhoneNumberSet(mobiles.toArray(new String[0]));
-    req.setTemplateParamSet(templateParamsList.toArray(new String[0]));
+    req.setTemplateParamSet(((Collection<?>) templateParams).toArray(new String[0]));
     try {
       // 发送短信
       var resp = client.SendSms(req);

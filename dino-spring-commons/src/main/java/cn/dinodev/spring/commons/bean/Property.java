@@ -369,6 +369,7 @@ public final class Property {
     }
   }
 
+  @SuppressWarnings("PMD.AvoidDeeplyNestedIfStmts")
   @Nullable
   private Field resolveField() {
     String name = this.getName();

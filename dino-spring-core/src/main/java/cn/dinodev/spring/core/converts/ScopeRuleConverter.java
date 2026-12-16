@@ -19,7 +19,9 @@ import org.springframework.data.convert.WritingConverter;
  * @date 2022-03-31 17:27:22
  */
 
+@SuppressWarnings("PMD.InstantiableUtilityClass")
 public class ScopeRuleConverter {
+
   /**
    * ScopeRule写入转换器，将ScopeRule对象转换为PostgreSQL的JSONB类型
    */

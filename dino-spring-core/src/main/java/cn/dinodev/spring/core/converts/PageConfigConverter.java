@@ -20,6 +20,7 @@ import org.springframework.data.convert.WritingConverter;
  * @author Cody Lu
  */
 
+@SuppressWarnings("PMD.InstantiableUtilityClass")
 public class PageConfigConverter {
 
   /**

@@ -3,6 +3,7 @@
 
 package cn.dinodev.spring.data.domain;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
@@ -26,7 +27,7 @@ public interface IdService {
   default String genIdStr() {
     long id = genId();
     id <<= 3;
-    return Base64.getUrlEncoder().withoutPadding().encodeToString(String.valueOf(id).getBytes());
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(String.valueOf(id).getBytes(StandardCharsets.UTF_8));
   }
 
   /**

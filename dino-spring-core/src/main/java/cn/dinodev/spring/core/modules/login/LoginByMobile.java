@@ -4,6 +4,7 @@
 package cn.dinodev.spring.core.modules.login;
 
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
@@ -177,7 +178,7 @@ public interface LoginByMobile<U extends User<K>, K extends Serializable>
     for (int i : chs) {
       sb.append(i);
     }
-    return Hex.encodeHexString(MessageDigest.getInstance("MD5").digest(sb.toString().getBytes()));
+    return Hex.encodeHexString(MessageDigest.getInstance("MD5").digest(sb.toString().getBytes(StandardCharsets.UTF_8)));
   }
 
   /**

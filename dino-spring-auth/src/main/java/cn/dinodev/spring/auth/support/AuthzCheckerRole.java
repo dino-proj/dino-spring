@@ -70,7 +70,7 @@ public class AuthzCheckerRole extends AbstractAuthzChecker<CheckRole, List<Predi
     if (predicates.size() == 1) {
       return new RoleAnnoPredicate(predicates.get(0), roleAnno.subjectType());
     }
-    if (Logic.ALL.equals(roleAnno.logic())) {
+    if (Logic.ALL == roleAnno.logic()) {
       return new RoleAnnoPredicate(Predicates.and(predicates), roleAnno.subjectType());
     } else {
       return new RoleAnnoPredicate(Predicates.or(predicates), roleAnno.subjectType());

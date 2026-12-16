@@ -23,7 +23,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-    <dino-sql.version>3.0</dino-sql.version>
+    <dino-sql.version>3.1</dino-sql.version>
   </properties>
 
   <dependencies>

@@ -4,7 +4,7 @@
 package cn.dinodev.spring.commons.request;
 
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.lang.NonNull;
+import org.jspecify.annotations.NonNull;
 
 import cn.dinodev.spring.commons.page.PageRequest;
 import cn.dinodev.spring.commons.page.Sort;

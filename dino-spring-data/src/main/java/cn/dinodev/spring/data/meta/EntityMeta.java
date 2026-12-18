@@ -183,7 +183,11 @@ public final class EntityMeta {
   @SuppressWarnings("unchecked")
   private static AttributeConverter<Object, Object> converterOf(final Field field) {
     final Convert convert = field.getAnnotation(Convert.class);
-    if (convert == null || convert.disableConversion() || convert.converter() == void.class) {
+    if (convert == null || convert.disableConversion()) {
+      return null;
+    }
+    final Class<?> converterType = convert.converter();
+    if (converterType == void.class || converterType.isInterface()) {
       return null;
     }
     return (AttributeConverter<Object, Object>) BeanUtils.instantiateClass(convert.converter());

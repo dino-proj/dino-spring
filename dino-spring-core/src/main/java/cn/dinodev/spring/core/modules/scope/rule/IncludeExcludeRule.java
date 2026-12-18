@@ -8,8 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 
 import org.apache.commons.codec.digest.DigestUtils;
@@ -39,16 +38,12 @@ public class IncludeExcludeRule<T extends Serializable & Comparable<T>> implemen
     if (Objects.nonNull(exclude)) {
       Collections.sort(exclude);
     }
-    try {
-      return "{"
-          + "\"include\":"
-          + objectMapper.writeValueAsString(Objects.requireNonNullElseGet(include, Collections::emptyList)) + ","
-          + "\"exclude\":"
-          + objectMapper.writeValueAsString(Objects.requireNonNullElseGet(exclude, Collections::emptyList))
-          + "}";
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException("Failed to serialize include/exclude rule to JSON", e);
-    }
+    return "{"
+        + "\"include\":"
+        + objectMapper.writeValueAsString(Objects.requireNonNullElseGet(include, Collections::emptyList)) + ","
+        + "\"exclude\":"
+        + objectMapper.writeValueAsString(Objects.requireNonNullElseGet(exclude, Collections::emptyList))
+        + "}";
   }
 
   @Override

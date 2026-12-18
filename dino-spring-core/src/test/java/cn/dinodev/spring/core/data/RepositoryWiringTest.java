@@ -19,7 +19,7 @@ import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.util.ClassUtils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.data.jdbc.JsonParameterMode;
 import cn.dinodev.spring.data.jdbc.ValueCodec;
@@ -43,7 +43,7 @@ class RepositoryWiringTest {
   @SuppressWarnings({ "unchecked", "rawtypes" })
   void repositoriesProxy() {
     final RepositoryContext ctx = new RepositoryContext(null, new PostgreSQLDialect(16, NamingConversion.ofSnake()),
-        new ValueCodec(new ObjectMapper(), new DefaultConversionService(), JsonParameterMode.STRING),
+        new ValueCodec(new JsonMapper(), new DefaultConversionService(), JsonParameterMode.STRING),
         TenantNaming.defaults());
     final ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(
         false) {

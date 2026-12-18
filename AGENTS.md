@@ -4,7 +4,7 @@ Guide for AI agents and contributors working in this repository. Talk to the mai
 
 ## 1. 项目概览
 
-多租户 Spring Boot 框架（Java 21，Spring Boot 3.5.x），数据层基于 [dino-sql-builder](../dino-sql-builder)（4.0）+ Spring JDBC，**不依赖 Spring Data**（Redis 除外）。
+多租户 Spring Boot 框架（Java 25，Spring Boot 4.2.x / Spring Framework 7.1，Jackson 3），数据层基于 [dino-sql-builder](../dino-sql-builder)（4.0）+ Spring JDBC，**不依赖 Spring Data**（Redis 除外）。
 
 | 模块 | 职责 |
 |---|---|
@@ -30,6 +30,7 @@ cd dino-spring-core    && mvn -B -o install        # 含仓库/实体冒烟测�
 - **`install` 时 PMD 检查违规即构建失败**（仅 `compile` 通过不代表能 install）。常见规则：变量名至少 2 个字符；公开类/方法需要 Javadoc；不允许接口常量、空的抽象类方法、方法级 `synchronized`。违规详情见 `target/pmd.xml`。
 - 增量编译可能掩盖错误，改动 API 后用 `mvn clean compile`。
 - `-o` 离线模式下若缺少 surefire 的 JUnit provider，先去掉 `-o` 跑一次。
+- 需要 JDK 25：`export JAVA_HOME=$(/usr/libexec/java_home -v 25)`；改了 parent 或 PMD 规则，先 install `dino-spring-pmd` 与 `dino-spring-boot-starter-parent`。
 
 ## 3. 数据访问（必须遵守）
 
@@ -80,12 +81,21 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 分页使用 `cn.dinodev.spring.commons.page.*`，不要引入 `org.springframework.data.domain.*`。
 - 文件头：`// Copyright 2024 dinosdev.cn.` + `// SPDX-License-Identifier: Apache-2.0`；2 空格缩进；公开 API 写中文 Javadoc。
 
-## 5. 认证
+## 5. 运行时约定（Boot 4 / Jackson 3 / 虚拟线程）
+
+- JSON 只用 Jackson 3（`tools.jackson.*`；注解仍是 `com.fasterxml.jackson.annotation`）。框架提供唯一的 `JsonMapper` Bean（`DinoDataAutoConfiguration`，SNAKE_CASE、`Date` 输出毫秒时间戳、忽略未知属性、基本类型允许 null、`@JsonDiscriminator`），基于 Boot 的 `JsonMapper.Builder`，`spring.jackson.*` 仍生效；MVC 的 JSON 转换器由 `WebMvcConfig` 显式使用该 Bean。
+- Jackson 3 的 mapper 不可变、异常为非受检 `JacksonException`：需要变体用 `mapper.rebuild()...build()` 并缓存，不要每次请求复制；原来 `catch (IOException)` 处理解析失败的地方要改为捕获 `JacksonException`。
+- Lombok `@Jacksonized` 依赖根目录 `lombok.config` 的 `lombok.jacksonized.jacksonVersion += 3`，下游项目也需要同样配置。
+- 上下文（租户/用户/作用域）是普通 `ThreadLocal`，**不继承**到新线程；异步统一经 `TaskDecorator`（`ContextPropagation::wrap`）或手动 `DataScope.wrap(...)`。新增线程本地状态时在 `ContextPropagation` 注册 Propagator。
+- 支持 `spring.threads.virtual.enabled=true`（JDK 25 已无 `synchronized` pinning）；并发上限由 Hikari 连接池决定。框架代码不要用方法级 `synchronized` 保护 IO，不要自建线程池绕过 `TaskDecorator`。
+- 空值注解用 JSpecify（`org.jspecify.annotations`），不要用已废弃的 `org.springframework.lang.*`。
+
+## 6. 认证
 
 - token 解析在 `dino-spring-core` 的 `security/DinoAuthSessionResolver`：优先 `Authorization: Bearer <princ>;<token>`，其次自定义头部（`dino.spring.security.auth-header-name`，默认 `D-auth-token`）；`bearer-enabled: false` 可关闭 Bearer。
 - 响应加密（`dino.spring.response.encrypt`）默认关闭，开启时必须配置 16/24/32 字节的 `aes-key`。
 
-## 6. 测试约定
+## 7. 测试约定
 
 - 数据层隔离测试：`dino-spring-data/src/test`，H2（`MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE`），方言固定为 `PostgreSQLDialect`，表结构在 `dino-data-test.sql`。
 - 涉及租户、逻辑删除、执行路径的改动，必须在 `DataScopeIsolationTest` 补充会失败的用例（跨租户读/改/删、无上下文、OR 绕过、withDeleted）。
@@ -94,7 +104,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
   - `DINO_IT_PG_URL` / `DINO_IT_PG_PASSWORD`：dino-spring-data 的全部数据层测试改用 PostgreSQL（`dino-data-test-pg.sql`），dino-spring-core 运行 `CorePostgresIntegrationTest`（按实体元数据建表）。
   - sql-builder 的 `DatabaseExecutionTest` 另支持 `DINO_IT_MYSQL_URL`、`DINO_IT_MARIADB_URL`。
 
-## 7. 代理工作守则
+## 8. 代理工作守则
 
 - 改动聚焦，不顺手大规模格式化。
 - 不要绕过作用域：新增的执行入口必须经过 `ScopedBuilders.requireScoped`。

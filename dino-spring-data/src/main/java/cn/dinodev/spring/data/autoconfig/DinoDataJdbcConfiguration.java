@@ -13,7 +13,7 @@ import org.springframework.core.convert.ConversionService;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.data.jdbc.JsonParameterMode;
 import cn.dinodev.spring.data.jdbc.ValueCodec;
@@ -53,7 +53,7 @@ public class DinoDataJdbcConfiguration {
    */
   @Bean
   @ConditionalOnMissingBean
-  ValueCodec dinoValueCodec(final ObjectMapper objectMapper,
+  ValueCodec dinoValueCodec(final JsonMapper objectMapper,
       @Qualifier("dataConversionService") final ConversionService conversionService, final JdbcTemplate jdbcTemplate) {
     final String product = jdbcTemplate.execute(
         (ConnectionCallback<String>) con -> con.getMetaData().getDatabaseProductName());

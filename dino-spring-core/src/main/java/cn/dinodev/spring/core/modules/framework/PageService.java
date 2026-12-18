@@ -6,7 +6,7 @@ package cn.dinodev.spring.core.modules.framework;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.response.Status;

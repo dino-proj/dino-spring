@@ -3,6 +3,7 @@
 
 package cn.dinodev.spring.data.autoconfig;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -17,12 +18,12 @@ import org.springframework.core.convert.converter.GenericConverter;
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.util.Assert;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.MapperFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.commons.autoconfig.DinoCommonsAutoConfiguration;
 import cn.dinodev.spring.commons.context.ContextHelper;
@@ -58,24 +59,33 @@ public class DinoDataAutoConfiguration {
     Assert.notNull(this.contextHelper, "contextHelper should init before DinoDataAutoConfiguration");
   }
 
-  @Bean({ "jacksonObjectMapper", "objectMapper" })
+  /**
+   * 框架统一的 Jackson 3 {@link JsonMapper}（API 响应与 JSON 列共用）。
+   *
+   * <p>若存在 Spring Boot 的 {@code JsonMapper.Builder}（spring-boot-jackson），在其基础上叠加框架约定，
+   * 从而保留 {@code spring.jackson.*} 配置与 {@code JsonMapperBuilderCustomizer}；否则使用默认构建器。</p>
+   *
+   * @param bootBuilder Spring Boot 提供的构建器（原型 Bean，可能不存在）
+   * @return JsonMapper
+   */
+  @Bean({ "jsonMapper", "objectMapper" })
   @Primary
-  @ConditionalOnMissingBean
-  ObjectMapper objectMapper() {
-    log.info("--->> json: setup jackson ObjectMapper");
-    var builder = JsonMapper.builder();
+  @ConditionalOnMissingBean(JsonMapper.class)
+  JsonMapper jsonMapper(ObjectProvider<JsonMapper.Builder> bootBuilder) {
+    log.info("--->> json: setup jackson JsonMapper");
+    var builder = bootBuilder.getIfAvailable(JsonMapper::builder);
     builder.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    builder.disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
     builder.enable(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY);
-    builder.enable(SerializationFeature.WRITE_ENUMS_USING_TO_STRING);
-    builder.enable(DeserializationFeature.READ_ENUMS_USING_TO_STRING);
+    // 保持与 Jackson 2 一致：Date 输出为毫秒时间戳（Jackson 3 默认改为 ISO 字符串）
+    builder.enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS);
+    builder.enable(EnumFeature.WRITE_ENUMS_USING_TO_STRING);
+    builder.enable(EnumFeature.READ_ENUMS_USING_TO_STRING);
     builder.enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS);
     builder.enable(MapperFeature.DEFAULT_VIEW_INCLUSION);
-
-    var objectMapper = builder.build();
-
-    objectMapper.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
-    objectMapper.registerModule(new JsonDiscriminatorModule());
-    return objectMapper;
+    builder.propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+    builder.addModule(new JsonDiscriminatorModule());
+    return builder.build();
   }
 
   @Bean("dataConversionService")

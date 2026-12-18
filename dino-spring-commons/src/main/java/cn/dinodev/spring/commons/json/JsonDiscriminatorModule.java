@@ -6,18 +6,13 @@ import java.lang.annotation.Annotation;
 import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.core.Version;
-import com.fasterxml.jackson.core.util.VersionUtil;
-import com.fasterxml.jackson.databind.AnnotationIntrospector;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.annotation.JsonTypeIdResolver;
-import com.fasterxml.jackson.databind.cfg.MapperConfig;
-import com.fasterxml.jackson.databind.introspect.AnnotatedClass;
-import com.fasterxml.jackson.databind.jsontype.TypeIdResolver;
-import com.fasterxml.jackson.databind.jsontype.TypeResolverBuilder;
-import com.fasterxml.jackson.databind.jsontype.impl.StdTypeResolverBuilder;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.databind.util.ClassUtil;
+
+import tools.jackson.core.Version;
+import tools.jackson.databind.AnnotationIntrospector;
+import tools.jackson.databind.annotation.JsonTypeIdResolver;
+import tools.jackson.databind.cfg.MapperConfig;
+import tools.jackson.databind.introspect.Annotated;
+import tools.jackson.databind.module.SimpleModule;
 
 import cn.dinodev.spring.commons.json.annotation.JsonDiscriminator;
 
@@ -42,9 +37,13 @@ public class JsonDiscriminatorModule extends SimpleModule {
    */
   public static class JsonDiscriminatorAnnotationIntrospector extends AnnotationIntrospector {
 
+    private static final long serialVersionUID = 1L;
+
+    private static final Version MODULE_VERSION = new Version(4, 0, 0, null, "cn.dinodev.spring", "dino-spring-commons");
+
     @Override
     public Version version() {
-      return VersionUtil.parseVersion("2.2.0", "cn.dinodev.spring", "dino-spring-commons");
+      return MODULE_VERSION;
     }
 
     @Override
@@ -53,39 +52,25 @@ public class JsonDiscriminatorModule extends SimpleModule {
     }
 
     @Override
-    public TypeResolverBuilder<?> findTypeResolver(MapperConfig<?> config, AnnotatedClass am,
-        JavaType baseType) {
-      if (baseType.isContainerType() || baseType.isReferenceType()) {
-        return null;
-      }
-      var jd = _findAnnotation(am, JsonDiscriminator.class);
+    public JsonTypeInfo.Value findPolymorphicTypeInfo(MapperConfig<?> config, Annotated ann) {
+      var jd = _findAnnotation(ann, JsonDiscriminator.class);
       if (Objects.isNull(jd)) {
         return null;
       }
-
-      JsonTypeInfo info = jd.annotationType().getAnnotation(JsonTypeInfo.class);
-      JsonTypeIdResolver idResInfo = jd.annotationType().getAnnotation(JsonTypeIdResolver.class);
-      TypeIdResolver idRes = (idResInfo == null) ? null
-          : (TypeIdResolver) ClassUtil.createInstance(idResInfo.value(), config.canOverrideAccessModifiers());
-      if (idRes != null) {
-        idRes.init(baseType);
+      JsonTypeInfo info = JsonDiscriminator.class.getAnnotation(JsonTypeInfo.class);
+      var value = JsonTypeInfo.Value.from(info).withPropertyName(jd.property());
+      if (value.getInclusionType() == JsonTypeInfo.As.EXTERNAL_PROPERTY) {
+        value = value.withInclusionType(JsonTypeInfo.As.PROPERTY);
       }
-      var builder = new StdTypeResolverBuilder();
-      builder = builder.init(info.use(), idRes);
+      return value;
+    }
 
-      JsonTypeInfo.As inclusion = info.include();
-      if (inclusion == JsonTypeInfo.As.EXTERNAL_PROPERTY) {
-        inclusion = JsonTypeInfo.As.PROPERTY;
+    @Override
+    public Object findTypeIdResolver(MapperConfig<?> config, Annotated ann) {
+      if (Objects.isNull(_findAnnotation(ann, JsonDiscriminator.class))) {
+        return null;
       }
-      builder = builder.inclusion(inclusion);
-      builder = builder.typeProperty(jd.property());
-      Class<?> defaultImpl = info.defaultImpl();
-
-      if (!defaultImpl.isAnnotation()) {
-        builder = builder.defaultImpl(defaultImpl);
-      }
-      builder = builder.typeIdVisibility(info.visible());
-      return builder;
+      return JsonDiscriminator.class.getAnnotation(JsonTypeIdResolver.class).value();
     }
   }
 }

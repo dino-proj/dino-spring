@@ -5,7 +5,7 @@ package cn.dinodev.spring.core.modules.scope;
 
 import java.io.Serializable;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  *

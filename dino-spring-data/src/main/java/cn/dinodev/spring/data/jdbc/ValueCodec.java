@@ -14,9 +14,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.TypeDescriptor;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
 
 import cn.dinodev.spring.data.meta.ColumnMeta;
 import cn.dinodev.spring.data.meta.ConvertibleTypes;
@@ -120,7 +120,7 @@ public class ValueCodec {
   private String serialize(final Object value) {
     try {
       return objectMapper.writeValueAsString(value);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new IllegalArgumentException("Cannot serialize value to JSON: " + value.getClass().getName(), e);
     }
   }
@@ -150,7 +150,7 @@ public class ValueCodec {
       try {
         return objectMapper.readValue(text,
             javaTypes.computeIfAbsent(column.genericType(), objectMapper::constructType));
-      } catch (JsonProcessingException e) {
+      } catch (JacksonException e) {
         throw new IllegalStateException("Cannot read JSON column " + column.column() + " as " + column.genericType(),
             e);
       }
@@ -186,14 +186,13 @@ public class ValueCodec {
         && !conversionService.canConvert(String.class, boxed)) {
       try {
         return (R) objectMapper.readValue(text, boxed);
-      } catch (JsonProcessingException e) {
+      } catch (JacksonException e) {
         throw new IllegalStateException("Cannot read JSON as " + boxed.getName(), e);
       }
     }
     return (R) conversionService.convert(value, TypeDescriptor.forObject(value), TypeDescriptor.valueOf(boxed));
   }
 
-  @SuppressWarnings("PMD.CloseResource")
   private static String jsonText(final Object raw) {
     if (raw instanceof String text) {
       return text;

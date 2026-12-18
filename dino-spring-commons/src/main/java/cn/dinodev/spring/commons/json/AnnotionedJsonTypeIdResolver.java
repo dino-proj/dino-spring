@@ -19,9 +19,10 @@ import org.springframework.core.type.classreading.CachingMetadataReaderFactory;
 import org.springframework.core.type.classreading.MetadataReaderFactory;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo.Id;
-import com.fasterxml.jackson.databind.DatabindContext;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.jsontype.impl.TypeIdResolverBase;
+
+import tools.jackson.databind.DatabindContext;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.jsontype.impl.TypeIdResolverBase;
 
 import jakarta.annotation.Nonnull;
 import lombok.extern.slf4j.Slf4j;
@@ -155,11 +156,12 @@ public class AnnotionedJsonTypeIdResolver extends TypeIdResolverBase {
   /**
    * 根据对象实例获取类型ID
    *
+   * @param ctxt 数据绑定上下文
    * @param value 要获取类型ID的对象实例
    * @return 对应的类型ID字符串，如果未找到则返回null
    */
   @Override
-  public String idFromValue(Object value) {
+  public String idFromValue(DatabindContext ctxt, Object value) {
     return this.typeToId.get(value.getClass());
   }
 
@@ -169,13 +171,14 @@ public class AnnotionedJsonTypeIdResolver extends TypeIdResolverBase {
    * 该方法忽略建议类型，直接使用对象的实际类型。
    * </p>
    *
+   * @param ctxt 数据绑定上下文
    * @param value 要获取类型ID的对象实例
    * @param suggestedType 建议的类型（被忽略）
    * @return 对应的类型ID字符串
    */
   @Override
-  public String idFromValueAndType(Object value, Class<?> suggestedType) {
-    return this.idFromValue(value);
+  public String idFromValueAndType(DatabindContext ctxt, Object value, Class<?> suggestedType) {
+    return this.idFromValue(ctxt, value);
   }
 
   /**
@@ -188,11 +191,10 @@ public class AnnotionedJsonTypeIdResolver extends TypeIdResolverBase {
    * @param context 数据绑定上下文
    * @param id 类型标识符
    * @return 对应的Java类型对象
-   * @throws IOException 如果IO操作失败
    * @throws IllegalStateException 如果找不到对应的类型
    */
   @Override
-  public JavaType typeFromId(DatabindContext context, String id) throws IOException {
+  public JavaType typeFromId(DatabindContext context, String id) {
     if (!this.idToType.containsKey(id)) {
       throw new IllegalStateException("no class found for key:" + id);
     }

@@ -19,8 +19,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.commons.sys.User;
@@ -92,12 +91,8 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
     }
 
     var tokenResult = this.projection(Token.class, token);
-    try {
-      tokenResult.setPrinc(Base64.getUrlEncoder().encodeToString(this.objectMapper.writeValueAsBytes(princ)));
-      tokenResult.setAuthHeaderName(this.securityProperties.getAuthHeaderName());
-    } catch (JsonProcessingException e) {
-      log.error("Impossible!", e);
-    }
+    tokenResult.setPrinc(Base64.getUrlEncoder().encodeToString(this.objectMapper.writeValueAsBytes(princ)));
+    tokenResult.setAuthHeaderName(this.securityProperties.getAuthHeaderName());
     return tokenResult;
   }
 

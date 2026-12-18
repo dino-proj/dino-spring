@@ -6,7 +6,6 @@ package cn.dinodev.spring.core.response.encrypt;
 import java.util.Map;
 import java.util.Objects;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -20,8 +19,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.commons.response.Response;
 import lombok.extern.slf4j.Slf4j;
@@ -37,19 +36,24 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class ResponseEncryptAdvice implements ResponseBodyAdvice<Object> {
 
-  @Autowired
-  private ObjectMapper objectMapper;
-
-  @Autowired
-  private ResponseDataEncryptor responseDataEncryptor;
-
   private static final TypeReference<Map<String, Object>> MAP_TYPE_REF = new TypeReference<>() {
   };
 
+  private final JsonMapper objectMapper;
+
+  private final JsonMapper mixinMapper;
+
+  private final ResponseDataEncryptor responseDataEncryptor;
+
   /**
    * 构造响应加密通知处理器
+   * @param objectMapper 框架 JsonMapper
+   * @param responseDataEncryptor 加密器
    */
-  public ResponseEncryptAdvice() {
+  public ResponseEncryptAdvice(JsonMapper objectMapper, ResponseDataEncryptor responseDataEncryptor) {
+    this.objectMapper = objectMapper;
+    this.mixinMapper = objectMapper.rebuild().addMixIn(Response.class, ResponseMixin.class).build();
+    this.responseDataEncryptor = responseDataEncryptor;
     log.info("---->> response-encrypt: ResponseEncryptAdvice loaded.");
   }
 
@@ -90,9 +94,7 @@ public class ResponseEncryptAdvice implements ResponseBodyAdvice<Object> {
       // 这里进行加密操作，假设encryptData是一个加密方法
       String encryptedData = responseDataEncryptor.encryptData(jsonData);
 
-      var omCopy = objectMapper.copy();
-      omCopy.addMixIn(Response.class, ResponseMixin.class);
-      var exPropMap = omCopy.convertValue(responseObj, MAP_TYPE_REF);
+      var exPropMap = mixinMapper.convertValue(responseObj, MAP_TYPE_REF);
 
       return new ResponseWithEncryptedData(responseObj, encryptedData, exPropMap);
     } catch (Exception e) {

@@ -3,7 +3,6 @@
 
 package cn.dinodev.spring.core.security;
 
-import java.io.IOException;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Collections;
@@ -17,7 +16,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import cn.dinodev.spring.auth.Permission;
 import cn.dinodev.spring.auth.session.AuthInfoProvider;
@@ -158,7 +158,7 @@ public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSess
       // 用tokenId作为sessionId
       var sessionId = this.tokenService.generateTokenId(princ);
       return new DinoAuthSession(sessionId, user, this.authzInfoProvider);
-    } catch (IOException e) {
+    } catch (JacksonException e) {
       log.error("error occured while create AuthSession from[{}]", prinStr, e);
       return null;
     }

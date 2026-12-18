@@ -15,7 +15,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.BufferedImageHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
@@ -27,7 +28,8 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.context.DinoContext;
@@ -95,13 +97,17 @@ public class WebMvcConfig implements WebMvcConfigurer, ApplicationContextAware {
     registry.addInterceptor(this.tenantSupportInterceptor());
   }
 
+  /**
+   * 在 Spring 默认转换器基础上，使用框架统一的 {@link JsonMapper} 作为 JSON 转换器。
+   * @param builder 转换器构建器（已注册默认转换器）
+   */
   @Override
-  public void configureMessageConverters(List<HttpMessageConverter<?>> converters) {
-    WebMvcConfigurer.super.configureMessageConverters(converters);
-
+  public void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
+    log.info("--->> mvc: use dino JsonMapper for json converter");
+    builder.withJsonConverter(new JacksonJsonHttpMessageConverter(this.applicationContext.getBean(JsonMapper.class)));
     if (Objects.nonNull(this.htmlToPdfMessageConverter)) {
       log.info("--->> mvc: add HtmlToPdfMessageConverter");
-      converters.add(this.htmlToPdfMessageConverter);
+      builder.addCustomConverter(this.htmlToPdfMessageConverter);
     }
   }
 
@@ -111,17 +117,6 @@ public class WebMvcConfig implements WebMvcConfigurer, ApplicationContextAware {
     log.info("--->> mvc: add Image converter");
     // 添加图片转换器
     converters.add(new BufferedImageHttpMessageConverter());
-
-    // 添加自定义的jackson转换器
-    for (HttpMessageConverter<?> converter : converters) {
-      if (converter instanceof MappingJackson2HttpMessageConverter jacksonConverter) {
-        var objectMapper = this.applicationContext.getBean("objectMapper", ObjectMapper.class);
-
-        log.info("--->> mvc: config objectMapper to {}", jacksonConverter);
-        jacksonConverter.setObjectMapper(objectMapper);
-        break;
-      }
-    }
   }
 
   @Override

@@ -32,8 +32,7 @@ public class AliSmsService extends SmsServiceBase {
   @Autowired
   private SmsModuleProperties smsModuleProperties;
 
-  @Autowired
-  private Gson gson;
+  private static final Gson GSON = new Gson();
 
   @Override
   public Collection<String> sendTemplateSms(Collection<String> mobiles, String templateId,
@@ -103,16 +102,16 @@ public class AliSmsService extends SmsServiceBase {
       for (var i = 0; i < paramsCol.size(); i++) {
         paramsMap.put(String.valueOf(i + 1), paramsCol.toArray()[i]);
       }
-      return gson.toJson(paramsMap);
+      return GSON.toJson(paramsMap);
     } else if (params.getClass().isArray()) {
       var paramsArr = (Object[]) params;
       var paramsMap = new HashMap<String, Object>(paramsArr.length);
       for (var i = 0; i < paramsArr.length; i++) {
         paramsMap.put(String.valueOf(i + 1), paramsArr[i]);
       }
-      return gson.toJson(paramsMap);
+      return GSON.toJson(paramsMap);
     } else {
-      return gson.toJson(params);
+      return GSON.toJson(params);
     }
   }
 }

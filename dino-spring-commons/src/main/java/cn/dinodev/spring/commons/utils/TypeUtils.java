@@ -9,8 +9,8 @@ import java.lang.reflect.Type;
 import java.util.Objects;
 
 import org.springframework.core.ResolvableType;
-import org.springframework.lang.NonNull;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.ClassUtils;
 
 import jakarta.annotation.Nonnull;

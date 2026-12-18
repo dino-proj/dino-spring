@@ -21,9 +21,10 @@ Dino Spring用于快速构建前后端分离应用，支持微服务，多租户
 - **开发不写文档：** 开发不应该再写文档，rest接口文档应在代码中完成，无需再写接口文档，前后端应尽量避免沟通，一切以rest接口文档为准。如果rest接口不够详尽明确，后端应修改代码，完善接口描述。
 
 ## 💡 版本说明
-- **Java JDK:** >=17
-- **Spring Framework:** 6.2.19
-- **Spring Boot:** 3.5.16
+- **Java JDK:** >=25（支持虚拟线程：`spring.threads.virtual.enabled=true`）
+- **Spring Framework:** 7.1
+- **Spring Boot:** 4.2.1
+- **Jackson:** 3（`tools.jackson`），使用 `@Jacksonized` 时需在 `lombok.config` 中加入 `lombok.jacksonized.jacksonVersion += 3`
 
 ## ✨ 内置模块
 
@@ -53,7 +54,7 @@ java spring项目maven pom.xml配置如下：
   <parent>
     <groupId>cn.dinodev</groupId>
     <artifactId>dinodev-spring-boot-starter-parent</artifactId>
-    <version>3.5.16.1</version>
+    <version>4.2.1.0</version>
   </parent>
   <groupId>your group id</groupId>
   <artifactId>your artifact id</artifactId>

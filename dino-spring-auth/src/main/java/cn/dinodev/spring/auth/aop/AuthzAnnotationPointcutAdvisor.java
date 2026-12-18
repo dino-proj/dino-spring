@@ -16,7 +16,7 @@ import org.springframework.aop.support.StaticMethodMatcherPointcutAdvisor;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.lang.NonNull;
+import org.jspecify.annotations.NonNull;
 
 import cn.dinodev.spring.auth.annotation.CheckAuthz;
 import cn.dinodev.spring.auth.annotation.CheckLoginAs;

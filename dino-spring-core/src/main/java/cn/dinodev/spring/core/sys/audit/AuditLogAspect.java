@@ -45,8 +45,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class AuditLogAspect {
 
-  @Autowired
-  private Gson gson;
+  private static final Gson GSON = new Gson();
 
   @Autowired
   private AsyncWorker asyncWorker;
@@ -144,7 +143,7 @@ public class AuditLogAspect {
     Map<String, String> params = new HashMap<>(16);
     request.getParameterMap().entrySet().stream()
         .forEach(kv -> params.put(kv.getKey(), StringUtils.join(kv.getValue(), ',')));
-    String paramsJson = gson.toJson(params);
+    String paramsJson = GSON.toJson(params);
     paramsJson = StringUtils.left(paramsJson, maxLength);
     auditLog.setRequestParams(paramsJson);
 

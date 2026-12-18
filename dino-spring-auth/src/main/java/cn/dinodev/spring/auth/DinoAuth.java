@@ -5,7 +5,9 @@ package cn.dinodev.spring.auth;
 import java.util.Objects;
 
 import cn.dinodev.spring.auth.session.AuthSession;
-import cn.dinodev.spring.commons.utils.InheritableThreadLocalMap;
+import cn.dinodev.spring.commons.context.ContextPropagation;
+import cn.dinodev.spring.commons.utils.ThreadLocalMap;
+import cn.dinodev.spring.commons.utils.TypeUtils;
 
 import lombok.experimental.UtilityClass;
 
@@ -17,8 +19,23 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class DinoAuth {
 
-  private static final InheritableThreadLocalMap RESOURCES = new InheritableThreadLocalMap();
+  private static final ThreadLocalMap RESOURCES = new ThreadLocalMap();
   private static final String AUTH_SESSION_KEY = "AUTH_SESSION";
+
+  static {
+    // 认证会话不再自动继承，通过 ContextPropagation 显式传递给异步任务
+    ContextPropagation.register(new ContextPropagation.Propagator() {
+      @Override
+      public Object capture() {
+        return RESOURCES.snapshot();
+      }
+
+      @Override
+      public void restore(final Object snapshot) {
+        RESOURCES.restore(TypeUtils.cast(snapshot));
+      }
+    });
+  }
 
   /**
    * 获取登录会话

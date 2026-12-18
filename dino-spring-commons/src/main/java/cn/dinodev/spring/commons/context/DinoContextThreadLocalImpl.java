@@ -5,12 +5,11 @@ package cn.dinodev.spring.commons.context;
 
 import java.io.Serializable;
 
-import org.apache.commons.collections4.MapUtils;
 import org.springframework.context.ApplicationContext;
 
 import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.commons.sys.User;
-import cn.dinodev.spring.commons.utils.InheritableThreadLocalMap;
+import cn.dinodev.spring.commons.utils.ThreadLocalMap;
 import cn.dinodev.spring.commons.utils.TypeUtils;
 
 /**
@@ -19,9 +18,24 @@ import cn.dinodev.spring.commons.utils.TypeUtils;
  * @author Cody Lu
  */
 public class DinoContextThreadLocalImpl implements DinoContext {
-  private static final InheritableThreadLocalMap RESOURCES = new InheritableThreadLocalMap();
+  private static final ThreadLocalMap RESOURCES = new ThreadLocalMap();
   private static final String KEY_CURRENT_TENANT = DinoContextThreadLocalImpl.class.getName() + "_CURRENT_TENANT";
   private static final String KEY_CURRENT_USER = DinoContextThreadLocalImpl.class.getName() + "_CURRENT_USER";
+
+  static {
+    // 用户 / 租户上下文不再自动继承，通过 ContextPropagation 显式传递给异步任务
+    ContextPropagation.register(new ContextPropagation.Propagator() {
+      @Override
+      public Object capture() {
+        return RESOURCES.snapshot();
+      }
+
+      @Override
+      public void restore(final Object snapshot) {
+        RESOURCES.restore(TypeUtils.cast(snapshot));
+      }
+    });
+  }
 
   private static ApplicationContext applicationContext;
 
@@ -34,7 +48,7 @@ public class DinoContextThreadLocalImpl implements DinoContext {
    * @return 当前租户信息，可能为null
    */
   public static Tenant getCurrentTenant() {
-    return TypeUtils.cast(MapUtils.getObject(RESOURCES.get(), KEY_CURRENT_TENANT));
+    return TypeUtils.cast(RESOURCES.get(KEY_CURRENT_TENANT));
   }
 
   /**
@@ -60,7 +74,7 @@ public class DinoContextThreadLocalImpl implements DinoContext {
    * </p>
    */
   public static void remove() {
-    RESOURCES.remove();
+    RESOURCES.clear();
   }
 
   /**

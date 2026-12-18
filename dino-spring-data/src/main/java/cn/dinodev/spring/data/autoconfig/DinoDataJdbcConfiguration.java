@@ -10,7 +10,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.ConversionService;
-import org.springframework.core.task.TaskDecorator;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -19,7 +18,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import cn.dinodev.spring.data.jdbc.JsonParameterMode;
 import cn.dinodev.spring.data.jdbc.ValueCodec;
 import cn.dinodev.spring.data.repository.support.RepositoryContext;
-import cn.dinodev.spring.data.scope.DataScope;
 import cn.dinodev.spring.data.scope.TenantNaming;
 import cn.dinodev.sql.dialect.Dialect;
 import lombok.extern.slf4j.Slf4j;
@@ -85,16 +83,5 @@ public class DinoDataJdbcConfiguration {
   RepositoryContext dinoRepositoryContext(final JdbcTemplate jdbcTemplate, final Dialect dialect,
       final ValueCodec codec, final TenantNaming tenantNaming) {
     return new RepositoryContext(jdbcTemplate, dialect, codec, tenantNaming);
-  }
-
-  /**
-   * 异步任务传播数据作用域（Spring Boot 的 {@code ThreadPoolTaskExecutor} 会自动使用该 TaskDecorator）。
-   *
-   * @return TaskDecorator
-   */
-  @Bean
-  @ConditionalOnMissingBean
-  TaskDecorator dataScopeTaskDecorator() {
-    return DataScope::wrap;
   }
 }

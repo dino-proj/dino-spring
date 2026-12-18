@@ -8,12 +8,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.task.TaskDecorator;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.Ordered;
 import org.springframework.lang.NonNull;
 
 import cn.dinodev.spring.commons.context.ContextHelper;
+import cn.dinodev.spring.commons.context.ContextPropagation;
 import cn.dinodev.spring.commons.context.DinoContext;
 import cn.dinodev.spring.commons.context.DinoContextThreadLocalImpl;
 import lombok.extern.slf4j.Slf4j;
@@ -71,5 +73,17 @@ public class DinoCommonsAutoConfiguration implements ApplicationContextAware {
     ContextHelper.setDinoContext(dinoContext);
 
     return ContextHelper.INST;
+  }
+
+  /**
+   * 异步任务传播线程上下文（用户 / 租户、认证会话、数据作用域）。Spring Boot 的线程池与虚拟线程执行器都会使用该
+   * TaskDecorator。
+   *
+   * @return TaskDecorator
+   */
+  @Bean
+  @ConditionalOnMissingBean(TaskDecorator.class)
+  public TaskDecorator contextPropagationTaskDecorator() {
+    return ContextPropagation::wrap;
   }
 }

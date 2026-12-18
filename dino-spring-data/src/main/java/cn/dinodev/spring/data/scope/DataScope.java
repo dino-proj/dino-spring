@@ -11,6 +11,7 @@ import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 
 import cn.dinodev.spring.commons.context.ContextHelper;
+import cn.dinodev.spring.commons.context.ContextPropagation;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -23,7 +24,8 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>{@link #runAsSystem(String, Supplier)}：系统身份，行级租户实体不加租户过滤（跨租户读写），插入时保留实体自带的租户（可为 null 表示平台数据），必须给出原因；
  *       表级 / schema 级租户实体仍需要租户。</li>
  * </ul>
- * 作用域可嵌套，退出时自动恢复。跨线程执行时使用 {@link #wrap(Runnable)} / {@link #wrap(Callable)} 传递。
+ * 作用域可嵌套，退出时自动恢复。跨线程执行时使用 {@link #wrap(Runnable)} / {@link #wrap(Callable)}（即 {@link ContextPropagation}）传递，
+ * 框架注册的 {@code TaskDecorator} 会自动应用于 Spring 管理的线程池。
  *
  * @author Cody Lu
  * @since 2026-12-17
@@ -32,6 +34,28 @@ import lombok.extern.slf4j.Slf4j;
 public final class DataScope {
 
   private static final ThreadLocal<Deque<Frame>> FRAMES = ThreadLocal.withInitial(ArrayDeque::new);
+
+  static {
+    // 显式作用域（runAsTenant / runAsSystem）随任务传播；请求上下文中的租户由 DinoContext 自己传播
+    ContextPropagation.register(new ContextPropagation.Propagator() {
+      @Override
+      public Object capture() {
+        final Deque<Frame> frames = FRAMES.get();
+        return frames.isEmpty() ? null : new ArrayDeque<>(frames);
+      }
+
+      @Override
+      public void restore(final Object snapshot) {
+        if (snapshot == null) {
+          FRAMES.remove();
+        } else {
+          @SuppressWarnings("unchecked")
+          final Deque<Frame> frames = (Deque<Frame>) snapshot;
+          FRAMES.set(new ArrayDeque<>(frames));
+        }
+      }
+    });
+  }
 
   private DataScope() {
   }
@@ -151,62 +175,25 @@ public final class DataScope {
   }
 
   /**
-   * 捕获当前作用域，在其他线程执行时恢复。
+   * 捕获当前线程的全部上下文（数据作用域、用户 / 租户、认证会话等），在其他线程执行时恢复。
    *
    * @param task 任务
    * @return 包装后的任务
+   * @see ContextPropagation#wrap(Runnable)
    */
   public static Runnable wrap(final Runnable task) {
-    final Frame captured = capture();
-    return () -> {
-      if (captured == null) {
-        task.run();
-      } else {
-        run(captured, () -> {
-          task.run();
-          return null;
-        });
-      }
-    };
+    return ContextPropagation.wrap(task);
   }
 
   /**
-   * 捕获当前作用域，在其他线程执行时恢复。
+   * 捕获当前线程的全部上下文，在其他线程执行时恢复。
    *
    * @param <T> 返回类型
    * @param task 任务
    * @return 包装后的任务
+   * @see ContextPropagation#wrap(Callable)
    */
   public static <T> Callable<T> wrap(final Callable<T> task) {
-    final Frame captured = capture();
-    return () -> {
-      if (captured == null) {
-        return task.call();
-      }
-      final Object[] holder = new Object[1];
-      final Exception[] error = new Exception[1];
-      run(captured, () -> {
-        try {
-          holder[0] = task.call();
-        } catch (Exception e) {
-          error[0] = e;
-        }
-        return null;
-      });
-      if (error[0] != null) {
-        throw error[0];
-      }
-      @SuppressWarnings("unchecked")
-      final T result = (T) holder[0];
-      return result;
-    };
-  }
-
-  private static Frame capture() {
-    final Frame top = FRAMES.get().peek();
-    if (top != null) {
-      return top;
-    }
-    return currentTenantId().map(id -> new Frame(id, false, null)).orElse(null);
+    return ContextPropagation.wrap(task);
   }
 }

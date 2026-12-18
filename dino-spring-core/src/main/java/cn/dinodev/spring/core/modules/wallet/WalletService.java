@@ -4,8 +4,8 @@ import java.time.Duration;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import cn.dinodev.spring.commons.page.Page;
+import cn.dinodev.spring.commons.page.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,7 +16,7 @@ import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.commons.utils.TaskUtils;
 import cn.dinodev.spring.core.entity.Code;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -37,7 +37,7 @@ public class WalletService
   private WalletBillRepository walletBillRepository;
 
   @Override
-  public CrudRepositoryBase<WalletEntity, Long> repository() {
+  public DinoRepository<WalletEntity, Long> repository() {
     return walletRepository;
   }
 
@@ -68,7 +68,7 @@ public class WalletService
    * @param page 分页参数
    * @return 钱包账单分页结果
    */
-  public Page<WalletBillEntity> listBills(String tenantId, Long accountId, Pageable page) {
+  public Page<WalletBillEntity> listBills(String tenantId, Long accountId, PageRequest page) {
     return listBills(tenantId, accountId, page, WalletBillEntity.class);
   }
 
@@ -82,11 +82,11 @@ public class WalletService
    * @param cls 返回类型的Class
    * @return 指定类型的钱包账单分页结果
    */
-  public <T> Page<T> listBills(String tenantId, Long accountId, Pageable page, Class<T> cls) {
-    var sql = walletBillRepository.newSelect();
+  public <T> Page<T> listBills(String tenantId, Long accountId, PageRequest page, Class<T> cls) {
+    var sql = walletBillRepository.select();
     sql.eq("account_id", accountId);
     sql.orderBy("create_at", false);
-    return walletBillRepository.queryPage(sql, page, cls);
+    return walletBillRepository.page(sql, page, cls);
   }
 
   /**
@@ -123,7 +123,7 @@ public class WalletService
         bill.setAmount(change);
         bill.setBalance(newBalance);
 
-        walletBillRepository.save(bill);
+        walletBillRepository.insert(bill);
         return true;
       } else {
         return false;
@@ -154,16 +154,13 @@ public class WalletService
       var newBalance = account.getBalance() - amount;
       Assert.isTrue(newBalance >= 0L, Status.fail("账户余额不足"));
 
-      if (repository().updateByIdWithVersion(accountId, WalletEntity.Fields.lockBalance,
-          account.getLockBalance() + amount,
-          WalletEntity.Fields.balance,
-          newBalance,
-          account.getVersion())) {
+      if (repository().updateByIdWithVersion(accountId, Map.of(WalletEntity.Fields.lockBalance,
+          account.getLockBalance() + amount, WalletEntity.Fields.balance, newBalance), account.getVersion())) {
         bill.setIsLock(true);
         bill.setAccountId(accountId);
         bill.setAmount(-1 * amount);
         bill.setBalance(newBalance);
-        walletBillRepository.save(bill);
+        walletBillRepository.insert(bill);
         return true;
       } else {
         return false;

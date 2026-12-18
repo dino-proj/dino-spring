@@ -89,4 +89,32 @@ public class OpenApiAutoConfiguration {
       schema.setProperties(newProps);
     }
   }
+
+  /**
+   * 路径中含 {@code {tenant_id}} 的接口自动补充租户路径参数文档（租户由拦截器注入数据作用域，控制器无需声明参数）。
+   *
+   * @return OpenApiCustomizer
+   */
+  @Bean
+  OpenApiCustomizer tenantPathParameterCustomizer() {
+    return openApi -> {
+      if (openApi.getPaths() == null) {
+        return;
+      }
+      openApi.getPaths().forEach((path, item) -> {
+        if (!path.contains("{tenant_id}")) {
+          return;
+        }
+        item.readOperations().forEach(op -> {
+          final boolean present = op.getParameters() != null
+              && op.getParameters().stream().anyMatch(p -> "tenant_id".equals(p.getName()));
+          if (!present) {
+            op.addParametersItem(new io.swagger.v3.oas.models.parameters.PathParameter().name("tenant_id")
+                .required(true).description("租户ID，如/v*/{tenant_id}")
+                .schema(new io.swagger.v3.oas.models.media.StringSchema()));
+          }
+        });
+      });
+    };
+  }
 }

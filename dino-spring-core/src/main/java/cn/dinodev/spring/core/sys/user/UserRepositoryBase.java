@@ -7,10 +7,9 @@ import java.io.Serializable;
 import java.util.Optional;
 
 import cn.dinodev.spring.commons.sys.UserType;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
-import org.springframework.data.jdbc.repository.query.Modifying;
-import org.springframework.data.jdbc.repository.query.Query;
-import org.springframework.data.repository.NoRepositoryBean;
+import cn.dinodev.spring.data.repository.DinoRepository;
+import cn.dinodev.spring.data.repository.NoRepositoryBean;
+import cn.dinodev.spring.data.scope.DataScope;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -20,53 +19,70 @@ import org.springframework.transaction.annotation.Transactional;
 
 @NoRepositoryBean
 public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Serializable>
-    extends CrudRepositoryBase<T, K> {
+    extends DinoRepository<T, K> {
+
+  /** 租户列。 */
+  String COLUMN_TENANT_ID = "tenant_id";
 
   /**
-   * 根据手机号查询用户
-   * @param tenantId
-   * @param mobile
-   * @param userType
-   * @return
+   * 按手机号与用户类型查询指定租户的用户
+   *
+   * @param tenantId 租户ID
+   * @param mobile 手机号
+   * @param userType 用户类型
+   * @return 用户
    */
-  @Query("SELECT * FROM #{#tableName} WHERE mobile = :mobile AND tenant_id = :tenantId AND user_type = :userType")
-  Optional<T> findUserByMobile(String tenantId, String mobile, UserType userType);
+  default Optional<T> findUserByMobile(String tenantId, String mobile, UserType userType) {
+    return DataScope.runAsTenant(tenantId, () -> findOne(select().eq(column("mobile"), mobile)
+        .eq(COLUMN_TENANT_ID, tenantId).eq(column("user_type"), userType)));
+  }
 
   /**
-   * 根据手机号查询用户
-   * @param tenantId
-   * @param mobile
-   * @return
+   * 按手机号查询指定租户的用户
+   *
+   * @param tenantId 租户ID
+   * @param mobile 手机号
+   * @return 用户
    */
-  @Query("SELECT * FROM #{#tableName} WHERE mobile = :mobile AND tenant_id = :tenantId")
-  Optional<T> findUserByMobile(String tenantId, String mobile);
+  default Optional<T> findUserByMobile(String tenantId, String mobile) {
+    return DataScope.runAsTenant(tenantId,
+        () -> findOne(select().eq(column("mobile"), mobile).eq(COLUMN_TENANT_ID, tenantId)));
+  }
 
   /**
-   * 根据登录用户名查询用户
-   * @param tenantId
-   * @param username
-   * @param userType
-   * @return
+   * 按登录名与用户类型查询指定租户的用户
+   *
+   * @param tenantId 租户ID
+   * @param username 登录名
+   * @param userType 用户类型
+   * @return 用户
    */
-  @Query("SELECT * FROM #{#tableName} WHERE login_name = :username AND tenant_id = :tenantId AND user_type = :userType")
-  Optional<T> findUserByLoginName(String tenantId, String username, UserType userType);
+  default Optional<T> findUserByLoginName(String tenantId, String username, UserType userType) {
+    return DataScope.runAsTenant(tenantId, () -> findOne(select().eq(column("login_name"), username)
+        .eq(COLUMN_TENANT_ID, tenantId).eq(column("user_type"), userType)));
+  }
 
   /**
-   * 根据登录用户名查询用户
-   * @param tenantId
-   * @param username
-   * @return
+   * 按登录名查询指定租户的用户
+   *
+   * @param tenantId 租户ID
+   * @param username 登录名
+   * @return 用户
    */
-  @Query("SELECT * FROM #{#tableName} WHERE login_name = :username AND tenant_id = :tenantId")
-  Optional<T> findUserByLoginName(String tenantId, String username);
+  default Optional<T> findUserByLoginName(String tenantId, String username) {
+    return DataScope.runAsTenant(tenantId,
+        () -> findOne(select().eq(column("login_name"), username).eq(COLUMN_TENANT_ID, tenantId)));
+  }
 
   /**
-   * 更新用户最后登录时间
-   * @param tenantId
-   * @param id
+   * 更新最后登录时间
+   *
+   * @param tenantId 租户ID
+   * @param id 用户ID
    */
   @Transactional(rollbackFor = Exception.class)
-  @Modifying
-  @Query("UPDATE #{#tableName} SET last_login_at = now() WHERE id = :id AND tenant_id = :tenantId")
-  void updateLastLogin(String tenantId, K id);
+  default void updateLastLogin(String tenantId, K id) {
+    DataScope.runAsTenant(tenantId, () -> execute(update().setNow(column("last_login_at"))
+        .eq(column("id"), id).eq(COLUMN_TENANT_ID, tenantId)));
+  }
 }

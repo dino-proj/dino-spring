@@ -33,7 +33,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 
 @ControllerAdvice(annotations = RestController.class)
-@ConditionalOnProperty(prefix = ResponseEncryptProperties.PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = ResponseEncryptProperties.PREFIX, name = "enabled", havingValue = "true", matchIfMissing = false)
 @Slf4j
 public class ResponseEncryptAdvice implements ResponseBodyAdvice<Object> {
 

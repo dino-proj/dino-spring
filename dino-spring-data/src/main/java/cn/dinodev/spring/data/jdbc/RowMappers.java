@@ -1,0 +1,157 @@
+// Copyright 2024 dinosdev.cn.
+// SPDX-License-Identifier: Apache-2.0
+
+package cn.dinodev.spring.data.jdbc;
+
+import java.lang.reflect.Constructor;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.beans.BeanUtils;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.JdbcUtils;
+import org.springframework.util.ReflectionUtils;
+
+import cn.dinodev.spring.commons.projection.InterfaceProjections;
+import cn.dinodev.spring.commons.utils.NamingUtils;
+import cn.dinodev.spring.data.meta.ColumnMeta;
+import cn.dinodev.spring.data.meta.EntityMeta;
+
+/**
+ * 结果映射：
+ * <ul>
+ *   <li>简单类型（含可转字符串的自定义类型）：取第一列并转换；</li>
+ *   <li>接口：先映射为属性名（驼峰）→ 值的 Map，再生成接口投影；</li>
+ *   <li>其他类：按 {@link EntityMeta} 将列映射到属性，未知列忽略。</li>
+ * </ul>
+ * 类型级信息（元数据、构造器）按类型缓存；列下标到属性的映射计划在每次查询的第一行计算，之后各行复用。
+ * {@link #forType(Class)} 每次返回新的映射器，因此可以安全地在并发查询中使用。
+ *
+ * @author Cody Lu
+ * @since 2026-12-17
+ */
+public final class RowMappers {
+
+  private final ValueCodec codec;
+  private final Map<Class<?>, Shape> shapes = new ConcurrentHashMap<>();
+
+  /**
+   * @param codec 值转换
+   */
+  public RowMappers(final ValueCodec codec) {
+    this.codec = codec;
+  }
+
+  /**
+   * 获取类型对应的行映射器（一次查询使用一个实例）。
+   *
+   * @param <R> 结果类型
+   * @param type 结果类型
+   * @return 行映射器
+   */
+  @SuppressWarnings("unchecked")
+  public <R> RowMapper<R> forType(final Class<R> type) {
+    final Shape shape = shapes.computeIfAbsent(type, Shape::of);
+    return (RowMapper<R>) switch (shape.kind) {
+      case SIMPLE -> (RowMapper<Object>) (rs, rowNum) -> codec.convert(JdbcUtils.getResultSetValue(rs, 1), type);
+      case MAP -> new MapMapper(false, null);
+      case INTERFACE -> new MapMapper(true, type);
+      default -> new BeanMapper(shape);
+    };
+  }
+
+  /** 映射种类。 */
+  private enum Kind {
+    SIMPLE, MAP, INTERFACE, BEAN
+  }
+
+  /**
+   * 类型级、可缓存的映射信息。
+   */
+  private record Shape(Kind kind, EntityMeta meta, Constructor<?> constructor) {
+
+    static Shape of(final Class<?> type) {
+      if (EntityMeta.isSimpleType(type) || type == Object.class) {
+        return new Shape(Kind.SIMPLE, null, null);
+      }
+      if (Map.class.isAssignableFrom(type)) {
+        return new Shape(Kind.MAP, null, null);
+      }
+      if (type.isInterface()) {
+        return new Shape(Kind.INTERFACE, null, null);
+      }
+      final Constructor<?> constructor = BeanUtils.getResolvableConstructor(type);
+      ReflectionUtils.makeAccessible(constructor);
+      return new Shape(Kind.BEAN, EntityMeta.of(type), constructor);
+    }
+  }
+
+  /**
+   * 映射到 Bean，第一行计算列映射计划。
+   */
+  private final class BeanMapper implements RowMapper<Object> {
+
+    private final Shape shape;
+    private ColumnMeta[] plan;
+
+    BeanMapper(final Shape shape) {
+      this.shape = shape;
+    }
+
+    @Override
+    public Object mapRow(final ResultSet rs, final int rowNum) throws SQLException {
+      if (plan == null) {
+        final ResultSetMetaData md = rs.getMetaData();
+        plan = new ColumnMeta[md.getColumnCount()];
+        for (int i = 0; i < plan.length; i++) {
+          plan[i] = shape.meta.columnForLabel(JdbcUtils.lookupColumnName(md, i + 1));
+        }
+      }
+      final Object bean = BeanUtils.instantiateClass(shape.constructor);
+      for (int i = 0; i < plan.length; i++) {
+        final ColumnMeta column = plan[i];
+        if (column != null) {
+          column.set(bean, codec.fromDb(column, JdbcUtils.getResultSetValue(rs, i + 1)));
+        }
+      }
+      return bean;
+    }
+  }
+
+  /**
+   * 映射到 Map 或接口投影，第一行计算键名。
+   */
+  private static final class MapMapper implements RowMapper<Object> {
+
+    private final boolean camel;
+    private final Class<?> projection;
+    private String[] keys;
+
+    MapMapper(final boolean camel, final Class<?> projection) {
+      this.camel = camel;
+      this.projection = projection;
+    }
+
+    @Override
+    public Object mapRow(final ResultSet rs, final int rowNum) throws SQLException {
+      if (keys == null) {
+        final ResultSetMetaData md = rs.getMetaData();
+        keys = new String[md.getColumnCount()];
+        for (int i = 0; i < keys.length; i++) {
+          final String label = JdbcUtils.lookupColumnName(md, i + 1);
+          keys[i] = camel ? NamingUtils.toCamel(label.toLowerCase(Locale.ROOT)) : label;
+        }
+      }
+      final Map<String, Object> map = new LinkedHashMap<>(keys.length * 2);
+      for (int i = 0; i < keys.length; i++) {
+        map.put(keys[i], JdbcUtils.getResultSetValue(rs, i + 1));
+      }
+      return projection == null ? map : InterfaceProjections.create(projection, map);
+    }
+  }
+}

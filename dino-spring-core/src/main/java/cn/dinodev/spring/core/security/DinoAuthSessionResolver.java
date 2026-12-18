@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -64,21 +65,60 @@ public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSess
   @Autowired
   private AuthInfoProvider<User<?>> authzInfoProvider;
 
+  /** 标准认证头部的 Bearer 前缀。 */
+  private static final String BEARER_PREFIX = "Bearer ";
+
   @Getter
   private final String authHeader;
 
+  private final boolean bearerEnabled;
+
   /**
-   * 构造认证会话解析器
+   * 构造认证会话解析器（同时接受 Authorization: Bearer）
    *
    * @param authHeader 认证请求http-header头名称
    */
   public DinoAuthSessionResolver(String authHeader) {
+    this(authHeader, true);
+  }
+
+  /**
+   * 构造认证会话解析器
+   *
+   * @param authHeader 自定义认证头部名称
+   * @param bearerEnabled 是否接受标准的 {@code Authorization: Bearer <token>}（优先于自定义头部）
+   */
+  public DinoAuthSessionResolver(String authHeader, boolean bearerEnabled) {
     this.authHeader = authHeader;
+    this.bearerEnabled = bearerEnabled;
+  }
+
+  /**
+   * 提取认证凭据：优先 {@code Authorization: Bearer <token>}，其次自定义头部。
+   *
+   * @param request 请求
+   * @return 凭据，不存在时为 null
+   */
+  public String extractCredential(HttpServletRequest request) {
+    var bearer = this.bearerEnabled ? bearerCredential(request.getHeader(HttpHeaders.AUTHORIZATION)) : null;
+    if (bearer != null) {
+      return bearer;
+    }
+    var custom = request.getHeader(this.getAuthHeader());
+    return StringUtils.isBlank(custom) ? null : custom.trim();
+  }
+
+  private static String bearerCredential(String authorization) {
+    if (authorization == null || !authorization.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
+      return null;
+    }
+    var credential = authorization.substring(BEARER_PREFIX.length()).trim();
+    return credential.isEmpty() ? null : credential;
   }
 
   @Override
   public DinoAuthSession resolveSession(HttpServletRequest request) {
-    String authzHeader = request.getHeader(this.getAuthHeader());
+    String authzHeader = this.extractCredential(request);
 
     if (StringUtils.isBlank(authzHeader)) {
       return null;

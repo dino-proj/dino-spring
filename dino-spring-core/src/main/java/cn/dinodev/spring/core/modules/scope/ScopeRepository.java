@@ -5,8 +5,7 @@ package cn.dinodev.spring.core.modules.scope;
 
 import java.util.Optional;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
-import org.springframework.data.jdbc.repository.query.Query;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -14,13 +13,15 @@ import org.springframework.data.jdbc.repository.query.Query;
  * @date 2022-03-30 17:14:41
  */
 
-public interface ScopeRepository extends CrudRepositoryBase<ScopeEntity, Long> {
+public interface ScopeRepository extends DinoRepository<ScopeEntity, Long> {
 
   /**
-   * 根据Hash值查询ScopeID
-   * @param hash
-   * @return
+   * 按规则 hash 查询当前租户下的 scope id
+   *
+   * @param hash 规则 hash
+   * @return id
    */
-  @Query("SELECT id FROM sys_scope WHERE rule_hash = :hash")
-  Optional<Long> getByRuleHash(String hash);
+  default Optional<Long> getByRuleHash(String hash) {
+    return queryOne(select().column(column("id")).eq(column("rule_hash"), hash), Long.class);
+  }
 }

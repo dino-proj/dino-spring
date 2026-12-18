@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ResponseEncryptAutoConfig {
 
   @Bean
-  @ConditionalOnProperty(prefix = ResponseEncryptProperties.PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
+  @ConditionalOnProperty(prefix = ResponseEncryptProperties.PREFIX, name = "enabled", havingValue = "true", matchIfMissing = false)
   ResponseDataEncryptor responseDataEncryptor(ResponseEncryptProperties props) {
     // 打印日志，方便调试
     if (log.isDebugEnabled()) {

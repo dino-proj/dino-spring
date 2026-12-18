@@ -3,7 +3,6 @@
 
 package cn.dinodev.spring.core.controller.support;
 
-import org.apache.commons.lang3.ArrayUtils;
 
 import cn.dinodev.spring.core.service.CustomQuery;
 import cn.dinodev.sql.builder.SelectSqlBuilder;
@@ -23,7 +22,7 @@ public class StatusQuery implements CustomQuery {
 
   @Override
   public SelectSqlBuilder buildSql(SelectSqlBuilder sql) {
-    return sql.inIf(ArrayUtils.isNotEmpty(status), "t.status", status);
+    return sql.inIfNotEmpty("t.status", status);
   }
 
 }

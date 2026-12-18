@@ -31,6 +31,15 @@ Dino Spring用于快速构建前后端分离应用，支持微服务，多租户
 
 ### 🦖 dino-spring-data
 
+基于 [dino-sql-builder](https://github.com/dino-proj/dino-sql-builder) 与 Spring JDBC 的数据访问层（不依赖 Spring Data）：
+
+- `DinoRepository<T, K>`：仓库接口，`select()/update()/insert()` 返回已施加作用域的构建器；复杂查询写成 default 方法。
+- 派生查询：声明 `List<UserVo> findByStatusAndAgeGreaterThanOrderByNameAsc(String status, int age)` 即可查询，
+  返回接口或 DTO 时只查询对应的列，也支持 `Class<R>` 动态投影、`PageRequest` / `Sort` 参数；同样受租户与逻辑删除约束。
+- 租户隔离自动生效且 fail closed：行级（`tenant_id`）、表级（`<table>_<tenant>`）、schema 级；无租户上下文直接报错，
+  显式使用 `DataScope.runAsTenant(...)` / `DataScope.runAsSystem(reason, ...)`。
+- 逻辑删除自动过滤，`withDeleted()` 查询已删除数据（仍受租户限制）。
+
 ### 🦖 dino-spring-auth
 
 ### 🦖 dino-spring-core

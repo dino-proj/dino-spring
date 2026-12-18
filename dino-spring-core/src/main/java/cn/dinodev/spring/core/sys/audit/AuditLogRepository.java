@@ -3,13 +3,13 @@
 
 package cn.dinodev.spring.core.sys.audit;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
  * @author Cody Lu
  */
 
-public interface AuditLogRepository extends CrudRepositoryBase<AuditLogEntity, Long> {
+public interface AuditLogRepository extends DinoRepository<AuditLogEntity, Long> {
 
 }

@@ -34,7 +34,7 @@ public class V2_2__DinoSpringCore extends BaseJavaMigration {
   @Override
   public void migrate(Context context) throws Exception {
     log.info("exec migration: V2_2__DinoSpringCore.migrate");
-    actionGroupRepository.saveAll(actionGroups());
+    actionGroupRepository.insertAll(actionGroups());
   }
 
   private List<ActionGroupEntity> actionGroups() {

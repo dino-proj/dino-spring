@@ -1,0 +1,102 @@
+# AGENTS.md — dino-spring
+
+Guide for AI agents and contributors working in this repository. Talk to the maintainer in Chinese; code comments and Javadoc are in Chinese.
+
+## 1. 项目概览
+
+多租户 Spring Boot 框架（Java 21，Spring Boot 3.5.x），数据层基于 [dino-sql-builder](../dino-sql-builder)（4.0）+ Spring JDBC，**不依赖 Spring Data**（Redis 除外）。
+
+| 模块 | 职责 |
+|---|---|
+| `dino-spring-boot-starter-parent/` | 父 POM：依赖版本、PMD、编译配置 |
+| `dino-spring-pmd/` | PMD 规则集 `rulesets/java/dino.spring-all.xml` |
+| `dino-spring-commons/` | 上下文（`DinoContext`、`ContextHelper`）、响应（`Response`、`PageResponse`、`Status`）、分页（`page.Page/PageRequest/Sort`）、投影（`projection.InterfaceProjections`）、工具类 |
+| `dino-spring-data/` | 数据层：`repository/`（`DinoRepository`）、`scope/`（`DataScope`）、`meta/`（`EntityMeta`）、`jdbc/`（`ValueCodec`、`RowMappers`）、`domain/`（实体基类与租户标记） |
+| `dino-spring-auth/` | 认证与权限注解（`@CheckPermission` 等） |
+| `dino-spring-core/` | 业务模块：`sys/`（租户、用户、token、配置、字典…）、`modules/`（iam、login、wallet、task…）、`controller/`（ControllerBase 接口） |
+
+## 2. 构建与测试
+
+**没有根 POM**，按依赖顺序逐个模块构建：`commons → data → auth → core`。
+
+```bash
+cd dino-spring-commons && mvn -B -o -q install -DskipTests
+cd dino-spring-data    && mvn -B -o install        # 含 H2 隔离测试
+cd dino-spring-auth    && mvn -B -o -q install -DskipTests
+cd dino-spring-core    && mvn -B -o install        # 含仓库/实体冒烟测试
+```
+
+- 依赖 sql-builder 的改动：先在 `../dino-sql-builder` 执行 `mvn -B clean install`。
+- **`install` 时 PMD 检查违规即构建失败**（仅 `compile` 通过不代表能 install）。常见规则：变量名至少 2 个字符；公开类/方法需要 Javadoc；不允许接口常量、空的抽象类方法、方法级 `synchronized`。违规详情见 `target/pmd.xml`。
+- 增量编译可能掩盖错误，改动 API 后用 `mvn clean compile`。
+- `-o` 离线模式下若缺少 surefire 的 JUnit provider，先去掉 `-o` 跑一次。
+
+## 3. 数据访问（必须遵守）
+
+### 仓库
+- 仓库是接口：`interface XxxRepository extends DinoRepository<XxxEntity, K>`；带泛型的中间接口加 `@NoRepositoryBean`。
+- 简单查询可声明为**派生查询**（Spring Data 风格，见 `repository/query/DerivedQuery`）：`find/get/query/read/search/count/exists/deleteBy…`，`And/Or`、`Is/Not/LessThan/GreaterThan/Between/In/NotIn/IsNull/Like/StartingWith/Containing/True/False`、`OrderBy…Asc|Desc`、`First/Top N`、`Distinct`，参数可带 `PageRequest`/`Sort`/`Class<R>`。返回实体查全部列，返回接口/DTO 只查对应列，`Class<R>` 动态投影。方法名、参数、返回类型不合法时启动即报错。
+- 派生查询的 LIKE 类条件遇 null/空白抛异常（不忽略）；`deleteBy` 遵循逻辑删除；单值返回多于一条抛 `IncorrectResultSizeDataAccessException`。
+- 复杂查询写成 **default 方法**；**不支持 `@Query`** 原生 SQL（会绕过作用域）。
+- 唯一执行路径：`select()/select(alias)/selectFrom(Entity.class, alias)/update()/insert()/hardDelete()` 返回**已施加作用域**的构建器 → `list/findOne/queryList/queryOne/page/count/exists/execute` 执行。
+- 自行 `XxxSqlBuilder.create(...)` 的构建器只能在 `DataScope.runAsSystem(...)` 中执行。
+- 用 `column("propertyOrColumn")` 获取带引号的列名，未知名称直接抛异常。
+
+```java
+public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
+  default Optional<WalletEntity> findByOwnerId(String ownerId, String walletType) {
+    return findOne(select().eq(column("owner_id"), ownerId).eq(column("type"), walletType));
+  }
+}
+```
+
+### 作用域（fail closed）
+- 行级租户 `TenantRowEntity`：读/改/删自动 `scopeEq(tenant_id)`（`OR` 无法绕过），插入强制写入当前租户；禁止在 UPDATE 中改租户列、禁止会覆盖已有行的 upsert。
+- 表级 `TenantTableEntity` → `<table>_<tenantId>`；schema 级 `TenantSchemaEntity` → `"<tenantId>"."<table>"`；租户 ID 必须匹配 `[A-Za-z0-9_]{1,48}`，命名策略可通过 `TenantNaming` Bean 替换。
+- 逻辑删除 `LogicalDelete`：读/改追加 `status <> 'deleted'`，`deleteById/deleteWhere` 改为更新状态；`withDeleted()` 可查已删除数据，租户隔离不变。
+- 租户来源：请求中 `TenantSupportInterceptor` 从 `/{tenant_id}` 写入 `DinoContext`；没有租户时访问租户实体抛 `MissingTenantException`。
+- 显式切换：`DataScope.runAsTenant(tenantId, ...)`；跨租户：`DataScope.runAsSystem("原因", ...)`（行级租户不过滤，插入保留实体自带租户）；异步：`DataScope.wrap(...)`，已注册 `TaskDecorator`。
+- **不要**在业务代码里手写 `eq("tenant_id", ...)` 代替作用域；需要按参数指定租户时用 `runAsTenant`。
+- 注意链式 API 与派生查询的空集合语义：`in(col, 空集合)` 为恒假 `1 = 0`；"为空表示不过滤"的场景用 `inIfNotEmpty`。
+
+### 实体映射
+- 元数据来自 jakarta.persistence 注解：`@Table(name)`、`@Column(name, insertable, updatable, columnDefinition)`、`@Id`、`@Transient`、`@Convert`。
+- 非简单类型或 `columnDefinition` 以 `json` 开头的列按 JSON 存取（PostgreSQL 绑定为 `PGobject`，其他数据库为字符串）。
+- 注册了 `T → String` 的 `GenericConverter` Bean 的类型（如 `Scope`、`UserType`）按转换器存取，不按 `name()`。
+- 列名不要手写引号或 `[...]`，由方言统一加引号。
+- 审计字段（`createAt/updateAt/createBy/updateBy`）与租户由仓库在 `insert/update` 时自动填充。
+- `Versioned` 实体：`update(entity)` 冲突抛 `OptimisticLockingFailureException`；`updateByIdWithVersion` 返回 false。
+
+### SQL 构建（dino-sql-builder 4.0）
+- 列名/表名/别名参数按标识符校验，任意表达式只能用 `xxxRaw`（`whereRaw`、`columnRaw/columnRawAs`、`leftJoinRaw`、`groupByRaw`、`havingRaw`、`orderByRaw`、`setRaw(col, expr, params)`）。Raw 方法只能传可信字符串，值一律用 `?` 绑定。
+- 链式条件一律 AND；OR 只能写在分组里：`anyOf(g -> g.eq(a, 1).like(b, kw))` 生成 `(a = ? OR b LIKE ?)`，`allOf` 生成 AND 分组，可嵌套；HAVING 用 `havingAnyOf/havingAllOf`。分组内不能用 `scope*`。
+- 外部排序字段通过 `PageRequest`/`Sort` 传入，仓库会映射为列名并校验。
+
+## 4. 代码组织约定
+
+- 同一功能的 Entity / Vo / Service / Repository / ControllerBase 放在同一包；实现类仅在需要时放 `impl/`。
+- 命名：`*Entity`（继承 `EntityBase<K>` 或 `TenantRowEntityBase<K>`）、`*Vo`、`*Service`、`*Repository`、`*ControllerBase`（接口 + default 方法实现端点）。
+- Controller 只有一套（`CrudControllerBase`、`ListControllerBase`、`ExistsControllerBase`、`CategoryControllerBase`）；租户接口挂在 `/{tenant_id}/...` 路径下即可，OpenAPI 的 `tenant_id` 参数自动补充，数据隔离由作用域保证。
+- 分页使用 `cn.dinodev.spring.commons.page.*`，不要引入 `org.springframework.data.domain.*`。
+- 文件头：`// Copyright 2024 dinosdev.cn.` + `// SPDX-License-Identifier: Apache-2.0`；2 空格缩进；公开 API 写中文 Javadoc。
+
+## 5. 认证
+
+- token 解析在 `dino-spring-core` 的 `security/DinoAuthSessionResolver`：优先 `Authorization: Bearer <princ>;<token>`，其次自定义头部（`dino.spring.security.auth-header-name`，默认 `D-auth-token`）；`bearer-enabled: false` 可关闭 Bearer。
+- 响应加密（`dino.spring.response.encrypt`）默认关闭，开启时必须配置 16/24/32 字节的 `aes-key`。
+
+## 6. 测试约定
+
+- 数据层隔离测试：`dino-spring-data/src/test`，H2（`MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE`），方言固定为 `PostgreSQLDialect`，表结构在 `dino-data-test.sql`。
+- 涉及租户、逻辑删除、执行路径的改动，必须在 `DataScopeIsolationTest` 补充会失败的用例（跨租户读/改/删、无上下文、OR 绕过、withDeleted）。
+- `dino-spring-core` 的 `RepositoryWiringTest` 保证所有仓库可生成代理（含派生查询解析）、所有实体可解析元数据；新增仓库/实体后必须通过。
+- 真实数据库测试按环境变量启用，未设置时跳过：
+  - `DINO_IT_PG_URL` / `DINO_IT_PG_PASSWORD`：dino-spring-data 的全部数据层测试改用 PostgreSQL（`dino-data-test-pg.sql`），dino-spring-core 运行 `CorePostgresIntegrationTest`（按实体元数据建表）。
+  - sql-builder 的 `DatabaseExecutionTest` 另支持 `DINO_IT_MYSQL_URL`、`DINO_IT_MARIADB_URL`。
+
+## 7. 代理工作守则
+
+- 改动聚焦，不顺手大规模格式化。
+- 不要绕过作用域：新增的执行入口必须经过 `ScopedBuilders.requireScoped`。
+- 不要重新引入 Spring Data JDBC/Relational/Commons。
+- 4.0 / 当前版本尚未发布，允许破坏性改动，但需同步更新 README 与本文件。

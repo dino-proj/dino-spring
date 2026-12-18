@@ -1,142 +1,100 @@
-// Copyright 2023 dinosdev.cn.
+// Copyright 2024 dinosdev.cn.
 // SPDX-License-Identifier: Apache-2.0
 
 package cn.dinodev.spring.data.autoconfig;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.Locale;
 
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.convert.CustomConversions;
-import org.springframework.data.convert.ReadingConverter;
-import org.springframework.data.convert.WritingConverter;
-import org.springframework.data.jdbc.core.convert.JdbcCustomConversions;
-import org.springframework.data.jdbc.core.mapping.JdbcMappingContext;
-import org.springframework.data.jdbc.core.mapping.JdbcSimpleTypes;
-import org.springframework.data.jdbc.repository.config.AbstractJdbcConfiguration;
-import org.springframework.data.mapping.model.SimpleTypeHolder;
-import org.springframework.data.relational.RelationalManagedTypes;
-import org.springframework.data.relational.core.mapping.DefaultNamingStrategy;
-import org.springframework.data.relational.core.mapping.NamingStrategy;
-import org.springframework.data.util.TypeScanner;
+import org.springframework.core.convert.ConversionService;
+import org.springframework.core.task.TaskDecorator;
 import org.springframework.jdbc.core.ConnectionCallback;
-import org.springframework.jdbc.core.JdbcOperations;
-import org.springframework.lang.NonNull;
+import org.springframework.jdbc.core.JdbcTemplate;
 
-import cn.dinodev.spring.data.jdbc.DinoJdbcMappingContext;
-import cn.dinodev.spring.data.jdbc.DinoJdbcSimpleTypeHolder;
-import cn.dinodev.spring.data.jdbc.mapping.DinoJdbcCustomConversions;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import cn.dinodev.spring.data.jdbc.JsonParameterMode;
+import cn.dinodev.spring.data.jdbc.ValueCodec;
+import cn.dinodev.spring.data.repository.support.RepositoryContext;
+import cn.dinodev.spring.data.scope.DataScope;
+import cn.dinodev.spring.data.scope.TenantNaming;
 import cn.dinodev.sql.dialect.Dialect;
-import jakarta.persistence.Table;
 import lombok.extern.slf4j.Slf4j;
 
 /**
+ * JDBC 数据访问基础设施：方言、值转换、仓库上下文与作用域传播。
  *
  * @author Cody Lu
- * @date 2023-05-18 00:19:57
  */
-
 @Configuration(proxyBeanMethods = false)
 @Slf4j
-public class DinoDataJdbcConfiguration extends AbstractJdbcConfiguration {
+public class DinoDataJdbcConfiguration {
 
-  private ApplicationContext applicationContext;
-
+  /**
+   * 根据连接自动识别方言；不支持自动识别的数据库（如测试用 H2）请自行声明 {@link Dialect} Bean。
+   *
+   * @param jdbcTemplate JdbcTemplate
+   * @return 方言
+   */
   @Bean
   @ConditionalOnMissingBean
-  Dialect dialect(JdbcOperations jdbcOperations) {
-
-    return jdbcOperations.execute((ConnectionCallback<Dialect>) conn -> {
-
-      Dialect dialect = Dialect.fromConnection(conn);
-
-      log.info("--->> database: setup dialect:{}", dialect.getClass().getSimpleName());
-      return dialect;
-    });
+  Dialect dialect(final JdbcTemplate jdbcTemplate) {
+    final Dialect dialect = jdbcTemplate.execute((ConnectionCallback<Dialect>) Dialect::fromConnection);
+    log.info("--->> database: setup dialect:{}", dialect.getClass().getSimpleName());
+    return dialect;
   }
 
-  @Override
-  @NonNull
-  public JdbcMappingContext jdbcMappingContext(@NonNull Optional<NamingStrategy> namingStrategy,
-      @NonNull JdbcCustomConversions customConversions, @NonNull RelationalManagedTypes jdbcManagedTypes) {
-    var mappingContext = new DinoJdbcMappingContext(namingStrategy.orElse(DefaultNamingStrategy.INSTANCE));
-    mappingContext.setSimpleTypeHolder(new DinoJdbcSimpleTypeHolder(customConversions.getSimpleTypeHolder()));
-    mappingContext.setManagedTypes(jdbcManagedTypes);
-    return mappingContext;
-  }
-
-  @Override
-  @NonNull
-  protected List<?> userConverters() {
-    var readingConverters = this.applicationContext.getBeansWithAnnotation(ReadingConverter.class);
-    var writingConverters = this.applicationContext.getBeansWithAnnotation(WritingConverter.class);
-
-    var converts = new ArrayList<>(readingConverters.values().stream().toList());
-    converts.addAll(writingConverters.values().stream().toList());
-    return converts;
-  }
-
+  /**
+   * @param objectMapper JSON
+   * @param conversionService 数据转换
+   * @param jdbcTemplate JdbcTemplate
+   * @return 值转换
+   */
   @Bean
-  @NonNull
-  @Override
-  public JdbcCustomConversions jdbcCustomConversions() {
-
-    try {
-
-      var dialect = this.applicationContext.getBean(org.springframework.data.relational.core.dialect.Dialect.class);
-      SimpleTypeHolder simpleTypeHolder = dialect.simpleTypes().isEmpty() ? JdbcSimpleTypes.HOLDER
-          : new SimpleTypeHolder(dialect.simpleTypes(), JdbcSimpleTypes.HOLDER);
-
-      return new DinoJdbcCustomConversions(
-          CustomConversions.StoreConversions.of(simpleTypeHolder, this.storeConverters(dialect)),
-          this.userConverters());
-
-    } catch (NoSuchBeanDefinitionException exception) {
-
-      log.warn("No dialect found; CustomConversions will be configured without dialect specific conversions");
-
-      return new JdbcCustomConversions();
-    }
+  @ConditionalOnMissingBean
+  ValueCodec dinoValueCodec(final ObjectMapper objectMapper,
+      @Qualifier("dataConversionService") final ConversionService conversionService, final JdbcTemplate jdbcTemplate) {
+    final String product = jdbcTemplate.execute(
+        (ConnectionCallback<String>) con -> con.getMetaData().getDatabaseProductName());
+    final boolean pg = product != null && product.toLowerCase(Locale.ROOT).contains("postgresql")
+        && org.springframework.util.ClassUtils.isPresent("org.postgresql.util.PGobject", getClass().getClassLoader());
+    return new ValueCodec(objectMapper, conversionService, pg ? JsonParameterMode.PG_OBJECT : JsonParameterMode.STRING);
   }
 
-  private List<Object> storeConverters(org.springframework.data.relational.core.dialect.Dialect dialect) {
-
-    List<Object> converters = new ArrayList<>();
-    converters.addAll(dialect.getConverters());
-    converters.addAll(JdbcCustomConversions.storeConverters());
-    return converters;
+  /**
+   * @return 租户物理命名策略
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  TenantNaming tenantNaming() {
+    return TenantNaming.defaults();
   }
 
-  @Override
-  @NonNull
-  protected Set<Class<?>> scanForEntities(@NonNull String basePackage) {
-    var fromSuper = super.scanForEntities(basePackage);
-
-    if (StringUtils.isBlank(basePackage)) {
-      return fromSuper;
-    }
-
-    @SuppressWarnings("unchecked")
-    var jakartaTables = TypeScanner.typeScanner(AbstractJdbcConfiguration.class.getClassLoader()) //
-        .forTypesAnnotatedWith(Table.class) //
-        .scanPackages(basePackage) //
-        .collectAsSet(); // Explicitly specify the type of the array
-
-    jakartaTables.addAll(fromSuper);
-    return jakartaTables;
+  /**
+   * @param jdbcTemplate JdbcTemplate
+   * @param dialect 方言
+   * @param codec 值转换
+   * @param tenantNaming 租户命名
+   * @return 仓库上下文
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  RepositoryContext dinoRepositoryContext(final JdbcTemplate jdbcTemplate, final Dialect dialect,
+      final ValueCodec codec, final TenantNaming tenantNaming) {
+    return new RepositoryContext(jdbcTemplate, dialect, codec, tenantNaming);
   }
 
-  @Override
-  public void setApplicationContext(@NonNull ApplicationContext applicationContext) {
-    this.applicationContext = applicationContext;
-    super.setApplicationContext(applicationContext);
+  /**
+   * 异步任务传播数据作用域（Spring Boot 的 {@code ThreadPoolTaskExecutor} 会自动使用该 TaskDecorator）。
+   *
+   * @return TaskDecorator
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  TaskDecorator dataScopeTaskDecorator() {
+    return DataScope::wrap;
   }
-
 }

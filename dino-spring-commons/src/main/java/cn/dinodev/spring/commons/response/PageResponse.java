@@ -6,13 +6,14 @@ package cn.dinodev.spring.commons.response;
 import java.util.Collection;
 import java.util.function.Function;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
+
+import cn.dinodev.spring.commons.page.Page;
+import cn.dinodev.spring.commons.page.PageRequest;
 
 /**
  * REST API分页响应包装类
@@ -156,14 +157,14 @@ public class PageResponse<T> extends Response<Collection<? extends T>> {
   }
 
   /**
-   * 从 Pageable 对象和数据列表创建成功的分页响应
-   * @param page Pageable 对象
+   * 从 PageRequest 对象和数据列表创建成功的分页响应
+   * @param page PageRequest 对象
    * @param list 数据列表
    * @param totalCount 总条数
    * @param <T> 数据类型
    * @return 成功的分页响应
    */
-  public static <T> PageResponse<T> success(Pageable page, Collection<T> list, Long totalCount) {
+  public static <T> PageResponse<T> success(PageRequest page, Collection<T> list, Long totalCount) {
     return new PageResponse<>(list, totalCount, page.getPageNumber(), page.getPageSize());
   }
 

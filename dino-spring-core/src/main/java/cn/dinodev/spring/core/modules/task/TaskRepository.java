@@ -2,43 +2,40 @@
 // SPDX-License-Identifier: Apache-2.0
 package cn.dinodev.spring.core.modules.task;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
-import org.springframework.data.jdbc.repository.query.Modifying;
-import org.springframework.data.jdbc.repository.query.Query;
-import org.springframework.transaction.annotation.Transactional;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  * @author Cody Lu
  */
-public interface TaskRepository extends CrudRepositoryBase<TaskEntity, String> {
+public interface TaskRepository extends DinoRepository<TaskEntity, String> {
 
   /**
-   * 通过id修改任务的输出消息
-   * @param id
-   * @param msg
+   * 更新任务消息
+   *
+   * @param id 任务ID
+   * @param msg 消息
    */
-  @Modifying
-  @Transactional(rollbackFor = Exception.class)
-  @Query("UPDATE sys_task  SET task_msg=:msg WHERE id=:id")
-  void updateTaskMsg(String id, String msg);
+  default void updateTaskMsg(String id, String msg) {
+    updateById(id, "task_msg", msg);
+  }
 
   /**
-   * 通过id修改任务的进度
-   * @param id
-   * @param progress
+   * 更新任务进度
+   *
+   * @param id 任务ID
+   * @param progress 进度
    */
-  @Modifying
-  @Transactional(rollbackFor = Exception.class)
-  @Query("UPDATE sys_task  SET task_progress=:progress WHERE id=:id")
-  void updateTaskProgress(String id, int progress);
+  default void updateTaskProgress(String id, int progress) {
+    updateById(id, "task_progress", progress);
+  }
 
   /**
-  * 通过id修改任务的进度
-  * @param id
-  * @param step
-  */
-  @Modifying
-  @Transactional(rollbackFor = Exception.class)
-  @Query("UPDATE sys_task SET task_current_step=:step WHERE id=:id")
-  void updateTaskStep(String id, int step);
+   * 更新任务当前步骤
+   *
+   * @param id 任务ID
+   * @param step 步骤
+   */
+  default void updateTaskStep(String id, int step) {
+    updateById(id, "task_current_step", step);
+  }
 }

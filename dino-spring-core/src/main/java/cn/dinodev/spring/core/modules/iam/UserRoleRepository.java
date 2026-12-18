@@ -3,19 +3,18 @@
 
 package cn.dinodev.spring.core.modules.iam;
 
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jdbc.repository.query.Modifying;
+import cn.dinodev.spring.commons.page.Page;
+import cn.dinodev.spring.commons.page.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
+import cn.dinodev.spring.data.scope.DataScope;
+
 import cn.dinodev.spring.core.entity.Code;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -23,104 +22,91 @@ import cn.dinodev.spring.data.dao.CrudRepositoryBase;
  * @date 2022-05-06 08:30:43
  */
 
-public interface UserRoleRepository extends CrudRepositoryBase<UserRoleEntity, Long> {
+public interface UserRoleRepository extends DinoRepository<UserRoleEntity, Long> {
 
+  /** 租户列。 */
   String COLUMN_TENANT_ID = "tenant_id";
+  /** 用户类型列。 */
   String COLUMN_USER_TYPE = "user_type";
+  /** 用户ID列。 */
   String COLUMN_USER_ID = "user_id";
+  /** 角色ID列。 */
   String COLUMN_ROLE_ID = "role_id";
 
   /**
-   * 添加用户的角色
-   * @param tenantId
-   * @param userType
-   * @param userId
-   * @param roleIds
-   * @return
+   * 为用户添加角色（已存在的忽略）
+   *
+   * @param tenantId 租户ID
+   * @param userType 用户类型
+   * @param userId 用户ID
+   * @param roleIds 角色ID
+   * @return 角色数量
    */
-  @Modifying
   @Transactional(rollbackFor = Exception.class)
   default Optional<Integer> addUserRoles(String tenantId, String userType, String userId, List<Long> roleIds) {
-    var sql = newSelect();
-    sql.eq(COLUMN_TENANT_ID, tenantId);
-    sql.column("id, role_id");
-    sql.eq(COLUMN_USER_TYPE, userType);
-    sql.eq(COLUMN_USER_ID, userId);
-    sql.in(COLUMN_ROLE_ID, roleIds);
-
-    var existRoles = this.queryForMap(sql, COLUMN_ROLE_ID, Long.class, "id", Long.class);
-    var restRoles = roleIds.stream().filter(roleId -> !existRoles.containsKey(roleId)).collect(Collectors.toList());
-    if (!restRoles.isEmpty()) {
-      var entities = restRoles.stream()
+    return DataScope.runAsTenant(tenantId, () -> {
+      var sql = select().columns("id", COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId)
+          .in(COLUMN_ROLE_ID, roleIds);
+      var existRoles = this.queryForMap(sql, COLUMN_ROLE_ID, Long.class, "id", Long.class);
+      roleIds.stream().filter(roleId -> !existRoles.containsKey(roleId))
           .map(roleId -> UserRoleEntity.builder()
-              .tenantId(tenantId)
               .userType(userType)
               .userId(userId)
               .roleId(roleId)
-              .createAt(new Date())
               .status(Code.STATUS.OK.getName())
-              .updateAt(new Date())
               .build())
-          .collect(Collectors.toList());
-      this.saveAll(entities);
-    }
-
-    return Optional.of(roleIds.size());
+          .forEach(this::insert);
+      return Optional.of(roleIds.size());
+    });
   }
 
   /**
-   * 移除用户的角色
-   * @param tenantId
-   * @param userType
-   * @param userId
-   * @param roleIds
-   * @return
+   * 移除用户角色；roleIds 为空时移除该用户的全部角色
+   *
+   * @param tenantId 租户ID
+   * @param userType 用户类型
+   * @param userId 用户ID
+   * @param roleIds 角色ID
+   * @return 删除数量
    */
-  @Modifying
   @Transactional(rollbackFor = Exception.class)
   default Optional<Integer> removeUserRoles(String tenantId, String userType, String userId, List<Long> roleIds) {
-    var sql = newDelete();
-    sql.eq(COLUMN_TENANT_ID, tenantId);
-    sql.eq(COLUMN_USER_TYPE, userType);
-    sql.eq(COLUMN_USER_ID, userId);
-    sql.in(COLUMN_ROLE_ID, roleIds);
-
-    return Optional.of(this.delete(sql));
+    // roleIds 为空表示删除该用户的全部角色
+    return DataScope.runAsTenant(tenantId, () -> Optional.of(this.deleteWhere(w -> w.eq(COLUMN_USER_TYPE, userType)
+        .eq(COLUMN_USER_ID, userId).inIfNotEmpty(COLUMN_ROLE_ID, roleIds))));
   }
 
   /**
-   * 获取用户的角色id列表，无分页
-   * @param tenantId
-   * @param userType
-   * @param userId
-   * @return
+   * 查询用户的角色ID；tenantId 为空时查询该用户在所有租户下的角色（系统作用域）
+   *
+   * @param tenantId 租户ID，可为空
+   * @param userType 用户类型
+   * @param userId 用户ID
+   * @return 角色ID
    */
   default List<Long> getUserRoles(String tenantId, String userType, String userId) {
-    var sql = newSelect();
-    sql.column(COLUMN_ROLE_ID);
-    if (StringUtils.isNoneBlank(tenantId)) {
-      sql.eq(COLUMN_TENANT_ID, tenantId);
+    if (StringUtils.isBlank(tenantId)) {
+      return DataScope.runAsSystem("query user roles across tenants",
+          () -> queryList(select().column(COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId),
+              Long.class));
     }
-    sql.eq(COLUMN_USER_TYPE, userType);
-    sql.eq(COLUMN_USER_ID, userId);
-    return this.queryList(sql, Long.class);
+    return DataScope.runAsTenant(tenantId, () -> queryList(
+        select().column(COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId), Long.class));
   }
 
   /**
-   * 获取用户的角色id列表，分页
-   * @param tenantId
-   * @param userType
-   * @param userId
-   * @param pageable
-   * @return
+   * 分页查询用户的角色ID
+   *
+   * @param tenantId 租户ID
+   * @param userType 用户类型
+   * @param userId 用户ID
+   * @param pageable 分页
+   * @return 角色ID
    */
-  default Page<Long> listUserRoles(String tenantId, String userType, String userId, Pageable pageable) {
-    var sql = newSelect();
-    sql.column(COLUMN_ROLE_ID);
-    sql.eq(COLUMN_TENANT_ID, tenantId);
-    sql.eq(COLUMN_USER_TYPE, userType);
-    sql.eq(COLUMN_USER_ID, userId);
-    return this.queryPage(sql, pageable, Long.class);
+  default Page<Long> listUserRoles(String tenantId, String userType, String userId, PageRequest pageable) {
+    return DataScope.runAsTenant(tenantId, () -> this.page(
+        select().column(COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId), pageable,
+        Long.class));
   }
 
 }

@@ -1,7 +1,7 @@
 package cn.dinodev.spring.core.modules.wallet;
 
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -16,7 +16,7 @@ public class WalletBillService extends ServiceBase<WalletBillEntity, Long> {
   private WalletBillRepository walletBillRepository;
 
   @Override
-  public CrudRepositoryBase<WalletBillEntity, Long> repository() {
+  public DinoRepository<WalletBillEntity, Long> repository() {
     return walletBillRepository;
   }
 }

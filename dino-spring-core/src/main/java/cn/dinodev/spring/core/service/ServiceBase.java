@@ -5,8 +5,8 @@ package cn.dinodev.spring.core.service;
 
 import java.io.Serializable;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
-import cn.dinodev.spring.data.dao.EntityMeta;
+import cn.dinodev.spring.data.repository.DinoRepository;
+import cn.dinodev.spring.data.meta.EntityMeta;
 
 /**
  *
@@ -20,7 +20,7 @@ public interface ServiceBase<T, K extends Serializable> {
    *
    * @return BaseMapper
    */
-  CrudRepositoryBase<T, K> repository();
+  DinoRepository<T, K> repository();
 
   /**
    * 获取 entity 的 class

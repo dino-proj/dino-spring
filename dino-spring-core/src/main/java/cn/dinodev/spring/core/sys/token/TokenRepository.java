@@ -3,13 +3,13 @@
 
 package cn.dinodev.spring.core.sys.token;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
  * @author Cody Lu
  */
 
-public interface TokenRepository extends CrudRepositoryBase<TokenEntity, String> {
+public interface TokenRepository extends DinoRepository<TokenEntity, String> {
 
 }

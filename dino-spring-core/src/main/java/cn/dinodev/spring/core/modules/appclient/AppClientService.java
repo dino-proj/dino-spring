@@ -7,7 +7,7 @@ import java.util.List;
 
 import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +32,7 @@ public class AppClientService extends ServiceBase<AppClientEntity, String> {
   }
 
   @Override
-  public CrudRepositoryBase<AppClientEntity, String> repository() {
+  public DinoRepository<AppClientEntity, String> repository() {
     return appClientRepository;
   }
 

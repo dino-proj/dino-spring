@@ -6,8 +6,8 @@ package cn.dinodev.spring.core.service;
 import java.util.List;
 
 import cn.dinodev.spring.core.modules.category.TreeNode;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import cn.dinodev.spring.commons.page.Page;
+import cn.dinodev.spring.commons.page.PageRequest;
 
 import jakarta.annotation.Nullable;
 
@@ -32,5 +32,5 @@ public interface CategoryServiceBase<N extends TreeNode> {
    * @param page
    * @return
    */
-  Page<N> findCategory(@Nullable Long parentId, @Nullable String keyword, Pageable page);
+  Page<N> findCategory(@Nullable Long parentId, @Nullable String keyword, PageRequest page);
 }

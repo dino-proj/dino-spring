@@ -36,4 +36,9 @@ public class SecurityProperties {
    * 传递签名的HTTP头名字， 默认为"D-auth-token"
    */
   private String authHeaderName = "D-auth-token";
+
+  /**
+   * 是否接受标准的 {@code Authorization: Bearer <token>}（优先于自定义头部），默认开启
+   */
+  private boolean bearerEnabled = true;
 }

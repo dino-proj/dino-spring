@@ -33,8 +33,8 @@ public class IdServiceImpl implements IdService {
 
   @Override
   public String genUUID() {
-    if (dialect.supportUUID()) {
-      return jdbcTemplate.queryForObject(dialect.getSelectUUIDSql(), String.class);
+    if (dialect.supportsUuid()) {
+      return jdbcTemplate.queryForObject(dialect.getSelectUuidSql(), String.class);
     } else {
       return UUID.randomUUID().toString();
     }

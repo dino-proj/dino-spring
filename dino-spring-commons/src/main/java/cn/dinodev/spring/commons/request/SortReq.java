@@ -9,8 +9,6 @@ import java.util.stream.Collectors;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.domain.Sort.Order;
 import org.springframework.util.Assert;
 
 import io.swagger.v3.oas.annotations.Parameter;
@@ -19,6 +17,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import cn.dinodev.spring.commons.page.Sort;
+import cn.dinodev.spring.commons.page.Sort.Order;
 
 /**
  * 排序请求参数类，用于API请求中的排序配置

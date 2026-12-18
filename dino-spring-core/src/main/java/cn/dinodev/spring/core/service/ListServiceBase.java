@@ -7,10 +7,8 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 
-import org.apache.commons.collections4.IterableUtils;
-import cn.dinodev.spring.data.domain.LimitOffsetPageable;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import cn.dinodev.spring.commons.page.Page;
+import cn.dinodev.spring.commons.page.PageRequest;
 
 /**
  *
@@ -21,96 +19,93 @@ import org.springframework.data.domain.Pageable;
 public interface ListServiceBase<T, K extends Serializable> extends ServiceBase<T, K> {
 
   /**
-   * 查询所有
+   * 查询当前作用域内的全部数据
    *
-   * @return
+   * @return 数据列表
    */
   default List<T> list() {
-    return IterableUtils.toList(repository().findAll());
-  }
-
-  /**
-   * 查询所有，并返回Iterable迭代器
-   * @return
-   */
-  default Iterable<T> listIterable() {
     return repository().findAll();
   }
 
   /**
-   * 获取指定数量的entity记录
+   * 按 limit / offset 查询
+   *
    * @param limit 条数
-   * @param offset 从0开始
-   * @return
+   * @param offset 偏移
+   * @return 数据列表
    */
   default List<T> listLimit(int limit, int offset) {
-    return repository().findAll(new LimitOffsetPageable(offset, limit)).getContent();
+    var repo = repository();
+    return repo.list(repo.select().limit(limit, offset));
   }
 
   /**
-   * 获取指定数量的entity记录
-   * @param limit
-   * @return
+   * 查询前 limit 条
+   *
+   * @param limit 条数
+   * @return 数据列表
    */
   default List<T> listLimit(int limit) {
     return listLimit(limit, 0);
   }
 
   /**
-   * 查询（根据ID 批量查询）
+   * 按主键批量查询
    *
-   * @param idList 主键ID列表
-   * @return
+   * @param idList 主键
+   * @return 数据列表
    */
   default List<T> listByIds(Collection<K> idList) {
-    return IterableUtils.toList(repository().findAllById(idList));
+    return repository().findAllById(idList);
   }
 
   /**
    * 分页查询
-   * @param page 分页信息
-   * @return
+   *
+   * @param page 分页
+   * @return 分页结果
    */
-  default Page<T> listPage(Pageable page) {
+  default Page<T> listPage(PageRequest page) {
     return repository().findAll(page);
   }
 
   /**
-   * 分页查询
-   * @param page 分页信息
-   * @param cls 类型
-   * @return
+   * 分页查询并映射为指定类型
+   *
+   * @param <C> 结果类型
+   * @param page 分页
+   * @param cls 结果类型
+   * @return 分页结果
    */
-  default <C> Page<C> listPage(Pageable page, Class<C> cls) {
-    var sql = repository().newSelect();
-    return repository().queryPage(sql, page, cls);
+  default <C> Page<C> listPage(PageRequest page, Class<C> cls) {
+    var repo = repository();
+    return repo.page(repo.select(), page, cls);
   }
 
   /**
-   * 分页查询
+   * 按自定义条件分页查询（主表别名 t）
+   *
    * @param search 查询条件
-   * @param page 分页信息
-   * @return
+   * @param page 分页
+   * @return 分页结果
    */
-  default Page<T> listPage(CustomQuery search, Pageable page) {
-    var sql = repository().newSelect("t").column("t.*");
-    search.buildSql(sql);
-
-    return repository().queryPage(sql, page);
+  default Page<T> listPage(CustomQuery search, PageRequest page) {
+    var repo = repository();
+    return repo.page(search.buildSql(repo.select("t").column("t.*")), page);
   }
 
   /**
-   * 分页查询
+   * 按自定义条件分页查询并映射为指定类型（主表别名 t）
+   *
+   * @param <C> 结果类型
    * @param search 查询条件
-   * @param page 分页信息
-   * @param cls 类型
-   * @return
+   * @param page 分页
+   * @param cls 结果类型
+   * @return 分页结果
    */
-  default <C> Page<C> listPage(CustomQuery search, Pageable page, Class<C> cls) {
-    var sql = repository().newSelect("t").column("t.*");
-    search.buildSql(sql);
-
-    return repository().queryPage(sql, page, cls);
+  default <C> Page<C> listPage(CustomQuery search, PageRequest page, Class<C> cls) {
+    var repo = repository();
+    return repo.page(search.buildSql(repo.select("t").column("t.*")), page, cls);
   }
 
 }

@@ -14,7 +14,7 @@ import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.core.modules.framework.template.Template;
 import cn.dinodev.spring.core.modules.framework.template.TemplateService;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -35,7 +35,7 @@ public class PageService extends ServiceBase<PageEntity, Long> {
   ObjectMapper objectMapper;
 
   @Override
-  public CrudRepositoryBase<PageEntity, Long> repository() {
+  public DinoRepository<PageEntity, Long> repository() {
     return pageRepository;
   }
 

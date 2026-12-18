@@ -6,15 +6,10 @@ package cn.dinodev.spring.data.domain;
 import java.io.Serializable;
 import java.util.Date;
 
-import org.springframework.data.annotation.CreatedBy;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.annotation.LastModifiedBy;
-import org.springframework.data.annotation.LastModifiedDate;
-
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Column;
 import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -54,21 +49,17 @@ public abstract class EntityBase<K extends Serializable> implements Serializable
    * 默认记录创建时间字段，新建时由数据库赋值
    */
   @Schema(description = "创建时间")
-  @CreatedDate
   @Column(name = "create_at", updatable = false, nullable = false)
   private Date createAt;
 
-  @CreatedBy
   @Schema(description = "创建者用户ID")
   @Column(name = "create_by", updatable = false, length = 32, nullable = true)
   private String createBy;
 
-  @LastModifiedDate
   @Schema(description = "最后更新时间")
   @Column(name = "update_at", updatable = true, nullable = false)
   private Date updateAt;
 
-  @LastModifiedBy
   @Schema(description = "最后更新的用户ID")
   @Column(name = "update_by", updatable = true, length = 32, nullable = true)
   private String updateBy;

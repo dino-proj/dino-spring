@@ -1,6 +1,6 @@
 package cn.dinodev.spring.core.modules.wallet;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -8,6 +8,6 @@ import cn.dinodev.spring.data.dao.CrudRepositoryBase;
  * @date 2022-03-09 02:23:12
  */
 
-public interface WalletBillRepository extends CrudRepositoryBase<WalletBillEntity, Long> {
+public interface WalletBillRepository extends DinoRepository<WalletBillEntity, Long> {
 
 }

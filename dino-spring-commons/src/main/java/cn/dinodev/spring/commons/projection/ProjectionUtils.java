@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Supplier;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.BeanUtils;
@@ -25,13 +24,10 @@ import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.FatalBeanException;
 import org.springframework.core.ResolvableType;
-import org.springframework.data.projection.ProjectionFactory;
 import org.springframework.util.Assert;
 import org.springframework.util.ClassUtils;
 
 import cn.dinodev.spring.commons.bean.BeanMetaUtils;
-import cn.dinodev.spring.commons.context.ContextHelper;
-import cn.dinodev.spring.commons.function.Suppliers;
 import cn.dinodev.spring.commons.utils.TypeUtils;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -45,18 +41,6 @@ import lombok.experimental.UtilityClass;
 
 @UtilityClass
 public class ProjectionUtils {
-  private static final Supplier<ProjectionFactory> PROJECTION_FACTORY_SUPPLIER = Suppliers.lazy(() -> {
-    return ContextHelper.findBean(ProjectionFactory.class);
-  });
-
-  /**
-   * 获取 ProjectionFactory bean 实例
-   * @return
-   */
-  public static ProjectionFactory resolveProjectionFactory() {
-    return PROJECTION_FACTORY_SUPPLIER.get();
-  }
-
   /**
    * Copy the property values of the given source bean into the target bean.
    * <p>Note: The source and target classes do not have to match or even be derived

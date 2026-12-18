@@ -6,7 +6,7 @@ package cn.dinodev.spring.core.modules.iam;
 import java.io.Serializable;
 import java.util.List;
 
-import org.springframework.data.domain.Page;
+import cn.dinodev.spring.commons.page.Page;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

@@ -15,8 +15,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.converter.GenericConverter;
 import org.springframework.core.convert.support.DefaultConversionService;
-import org.springframework.data.projection.ProjectionFactory;
-import org.springframework.data.projection.SpelAwareProxyProjectionFactory;
 import org.springframework.util.Assert;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -29,6 +27,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import cn.dinodev.spring.commons.autoconfig.DinoCommonsAutoConfiguration;
 import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.json.JsonDiscriminatorModule;
+import cn.dinodev.spring.data.meta.ConvertibleTypes;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 
@@ -79,13 +78,6 @@ public class DinoDataAutoConfiguration {
     return objectMapper;
   }
 
-  @Bean
-  @ConditionalOnMissingBean
-  ProjectionFactory projectionFactory() {
-    log.info("--->> projection: setup projection factory");
-    return new SpelAwareProxyProjectionFactory();
-  }
-
   @Bean("dataConversionService")
   ConversionService dataConversionService(ApplicationContext applicationContext) {
     log.info("--->> conversion: setup dataConversionService");
@@ -96,6 +88,11 @@ public class DinoDataAutoConfiguration {
     for (var kv : genericConverters.entrySet()) {
       log.info("   -- register GenericConverter {}: {}", kv.getKey(), kv.getValue());
       dataConversionService.addConverter(kv.getValue());
+      final var pairs = kv.getValue().getConvertibleTypes();
+      if (pairs != null) {
+        pairs.stream().filter(p -> p.getTargetType() == String.class)
+            .forEach(p -> ConvertibleTypes.register(p.getSourceType()));
+      }
     }
     return dataConversionService;
   }

@@ -3,7 +3,7 @@
 
 package cn.dinodev.spring.core.modules.iam;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -11,6 +11,6 @@ import cn.dinodev.spring.data.dao.CrudRepositoryBase;
  * @date 2022-05-04 22:41:25
  */
 
-public interface RoleRepository extends CrudRepositoryBase<RoleEntity, Long> {
+public interface RoleRepository extends DinoRepository<RoleEntity, Long> {
 
 }

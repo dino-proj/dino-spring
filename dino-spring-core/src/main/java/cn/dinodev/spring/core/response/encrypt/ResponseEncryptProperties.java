@@ -16,7 +16,7 @@ public class ResponseEncryptProperties {
   public static final String PREFIX = "dino.spring.response.encrypt";
 
   /**
-   * 是否启用响应数据加密功能
+   * 是否启用响应数据加密功能，默认关闭；开启时必须配置 16、24 或 32 字节的 aesKey，否则启动失败
    */
   private boolean enabled;
 

@@ -9,9 +9,8 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
+import cn.dinodev.spring.commons.page.Page;
+import cn.dinodev.spring.commons.page.PageRequest;
 import org.springframework.stereotype.Service;
 
 import cn.dinodev.sql.builder.SelectSqlBuilder;
@@ -39,9 +38,9 @@ public class IamService {
    */
   public List<ActionGroupVo> getAllActionGroups(String userType) {
     if (Objects.isNull(userType)) {
-      return actionGroupRepository.findAll(ActionGroupVo.class);
+      return actionGroupRepository.queryList(actionGroupRepository.select(), ActionGroupVo.class);
     }
-    SelectSqlBuilder selectSqlBuilder = actionGroupRepository.newSelect()
+    SelectSqlBuilder selectSqlBuilder = actionGroupRepository.select()
         .isNotNull("user_type")
         .eq("user_type", userType);
     return actionGroupRepository.queryList(selectSqlBuilder, ActionGroupVo.class);
@@ -86,14 +85,15 @@ public class IamService {
    * @return 角色分页结果
    */
   public Page<RoleVo> listUserRoles(String tenantId, String userType, String userId,
-      Pageable pageable) {
+      PageRequest pageable) {
     var roles = userRoleRepository.listUserRoles(tenantId, userType, userId, pageable);
     var roleIds = roles.getContent();
     if (CollectionUtils.isNotEmpty(roleIds)) {
-      var roleVos = roleRepository.findAllById(roleIds, RoleVo.class);
-      return new PageImpl<>(roleVos, pageable, roles.getTotalElements());
+      var roleVos = roleRepository.queryList(roleRepository.select().in(roleRepository.column("id"), roleIds),
+          RoleVo.class);
+      return Page.of(roleVos, pageable, roles.getTotalElements());
     }
-    return new PageImpl<>(List.of(), pageable, roles.getTotalElements());
+    return Page.of(List.of(), pageable, roles.getTotalElements());
   }
 
   /**

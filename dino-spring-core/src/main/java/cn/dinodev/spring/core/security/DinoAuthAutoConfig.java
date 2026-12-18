@@ -56,14 +56,25 @@ public class DinoAuthAutoConfig {
           .name(securityProperties.getAuthHeaderName())
           .description("请将用户登录后的token放在该头部")
           .type(SecurityScheme.Type.APIKEY));
+      if (securityProperties.isBearerEnabled()) {
+        components.addSecuritySchemes("bearer-auth", new SecurityScheme()
+            .type(SecurityScheme.Type.HTTP)
+            .scheme("bearer")
+            .description("标准写法：Authorization: Bearer <token>，优先于自定义头部"));
+      }
     };
   }
 
   @Bean
-  OperationCustomizer operationCustomizerAddSecurity() {
+  OperationCustomizer operationCustomizerAddSecurity(SecurityProperties securityProperties) {
     log.info("--->> api-doc: add 'dino-auth' security to operations");
+    // 多个 SecurityRequirement 之间是“或”的关系
     var sec = new SecurityRequirement().addList("dino-auth");
+    var bearer = securityProperties.isBearerEnabled() ? new SecurityRequirement().addList("bearer-auth") : null;
     return (operation, method) -> {
+      if (bearer != null) {
+        operation.addSecurityItem(bearer);
+      }
       operation.addSecurityItem(sec);
       return operation;
     };
@@ -90,7 +101,7 @@ public class DinoAuthAutoConfig {
   @ConditionalOnMissingBean(AuthSessionResolver.class)
   @Bean
   DinoAuthSessionResolver authSessionHttpResolver(SecurityProperties securityProperties) {
-    return new DinoAuthSessionResolver(securityProperties.getAuthHeaderName());
+    return new DinoAuthSessionResolver(securityProperties.getAuthHeaderName(), securityProperties.isBearerEnabled());
   }
 
   @ConditionalOnMissingBean(DefaultAuthSessionOpenFilter.class)

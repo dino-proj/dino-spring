@@ -4,7 +4,7 @@
 package cn.dinodev.spring.core.modules.framework;
 
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +19,7 @@ public class LayoutService extends ServiceBase<LayoutEntity, Long> {
   private LayoutRepository layoutRepository;
 
   @Override
-  public CrudRepositoryBase<LayoutEntity, Long> repository() {
+  public DinoRepository<LayoutEntity, Long> repository() {
     return layoutRepository;
   }
 }

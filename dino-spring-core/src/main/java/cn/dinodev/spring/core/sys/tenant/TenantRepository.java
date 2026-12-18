@@ -7,29 +7,32 @@ import java.util.Optional;
 
 import jakarta.annotation.Nonnull;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
-import org.springframework.data.jdbc.repository.query.Query;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
  * @author Cody Lu
  */
 
-public interface TenantRepository extends CrudRepositoryBase<TenantEntity, String> {
+public interface TenantRepository extends DinoRepository<TenantEntity, String> {
 
   /**
-   * 通过域值获取租户信息
-   * @param domain
-   * @return
+   * 按自定义域名查询租户
+   *
+   * @param domain 域名
+   * @return 租户
    */
-  @Query("SELECT * FROM sys_tenant WHERE custom_domain = :domain")
-  Optional<TenantEntity> getByDomain(@Nonnull String domain);
+  default Optional<TenantEntity> getByDomain(@Nonnull String domain) {
+    return findOne(select().eq(column("custom_domain"), domain));
+  }
 
   /**
-   * 通过code获取租户信息
-   * @param code
-   * @return
+   * 按租户编码查询租户
+   *
+   * @param code 编码
+   * @return 租户
    */
-  @Query("SELECT * FROM sys_tenant WHERE code = :code")
-  Optional<TenantEntity> getByCode(@Nonnull String code);
+  default Optional<TenantEntity> getByCode(@Nonnull String code) {
+    return findOne(select().eq(column("code"), code));
+  }
 }

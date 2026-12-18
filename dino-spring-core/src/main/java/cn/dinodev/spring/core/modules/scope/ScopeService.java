@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 import cn.dinodev.spring.core.modules.scope.ScopeRuleMatcher.HIT;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -36,8 +36,7 @@ public class ScopeService extends ServiceBase<ScopeEntity, Long> {
       var entity = new ScopeEntity();
       entity.setScopeRule(rule);
       entity.setRuleHash(hash);
-      beforeSaveEntity(entity);
-      return scopeRepository.save(entity).getId();
+      return scopeRepository.insert(entity).getId();
     });
   }
 
@@ -50,7 +49,7 @@ public class ScopeService extends ServiceBase<ScopeEntity, Long> {
    * @return 匹配成功的范围ID列表
    */
   public <T> List<Long> hit(ScopeRuleMatcher<T> matcher, Class<T> ruleClass) {
-    var sql = scopeRepository.newSelect();
+    var sql = scopeRepository.select();
     var maps = scopeRepository.queryForMap(sql, "id", Long.class, "scope_rule", ruleClass);
     var matched = new ArrayList<Long>();
     maps.forEach((id, rule) -> {
@@ -62,7 +61,7 @@ public class ScopeService extends ServiceBase<ScopeEntity, Long> {
   }
 
   @Override
-  public CrudRepositoryBase<ScopeEntity, Long> repository() {
+  public DinoRepository<ScopeEntity, Long> repository() {
     return scopeRepository;
   }
 }

@@ -7,7 +7,6 @@ import java.util.Set;
 
 import org.springframework.core.convert.TypeDescriptor;
 import org.springframework.core.convert.converter.GenericConverter;
-import org.springframework.data.convert.WritingConverter;
 import org.springframework.stereotype.Component;
 
 import cn.dinodev.spring.commons.sys.UserType;
@@ -18,7 +17,6 @@ import cn.dinodev.spring.commons.utils.TypeUtils;
  * @author Cody Lu
  */
 @Component
-@WritingConverter
 public class UserTypeToStringConverter implements GenericConverter {
 
   private String convertToDatabaseColumn(UserType attribute) {

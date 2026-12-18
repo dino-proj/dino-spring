@@ -7,7 +7,7 @@ import cn.dinodev.spring.core.service.impl.ServiceBase;
 import cn.dinodev.spring.core.sys.tenant.TenantEntity;
 import cn.dinodev.spring.core.sys.tenant.TenantRepository;
 import cn.dinodev.spring.core.sys.tenant.TenantService;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -22,7 +22,7 @@ public class TenantServiceImpl extends ServiceBase<TenantEntity, String> impleme
   private TenantRepository tRepository;
 
   @Override
-  public CrudRepositoryBase<TenantEntity, String> repository() {
+  public DinoRepository<TenantEntity, String> repository() {
     return tRepository;
   }
 

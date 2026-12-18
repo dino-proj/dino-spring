@@ -7,10 +7,11 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.apache.commons.collections4.CollectionUtils;
+
+import cn.dinodev.spring.data.meta.EntityMeta;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -74,8 +75,14 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    */
   @Transactional(rollbackFor = Exception.class)
   default <S extends T> S save(S entity) {
-    return repository().save(entity);
+    if (isNew(entity)) {
+      repository().insert(entity);
+    } else {
+      repository().update(entity);
+    }
+    return entity;
   }
+
 
   /**
    * 插入（批量）
@@ -129,9 +136,9 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    */
   @Transactional(rollbackFor = Exception.class)
   default boolean removeById(K id) {
-    repository().deleteById(id);
-    return true;
+    return repository().deleteById(id);
   }
+
 
   /**
    * 删除（根据ID 批量删除）
@@ -143,14 +150,9 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
     if (CollectionUtils.isEmpty(idList)) {
       return;
     }
-
-    if (getEntityMeta().isLogicalDelete()) {
-      repository().updateStatusByIds(idList, "deleted");
-    } else {
-      repository().deleteAllById(idList);
-    }
-
+    repository().deleteAllById(idList);
   }
+
 
   /**
    * 根据 ID 选择修改
@@ -159,8 +161,10 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    * @return 保存的实体对象
    */
   default <S extends T> S updateById(S entity) {
-    return repository().save(entity);
+    repository().update(entity);
+    return entity;
   }
+
 
   /**
    * 根据ID 批量更新
@@ -215,8 +219,9 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    */
   @Transactional(rollbackFor = Exception.class)
   default long updateStatusById(K id, String status) {
-    return repository().updateStatusById(id, status);
+    return repository().updateStatusById(id, status) ? 1 : 0;
   }
+
 
   /**
    * 根据 ID 查询
@@ -225,8 +230,9 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    * @return Entity对象，如果查询不到返回null
    */
   default T getById(K id) {
-    return repository().findById(id).orElse(null);
+    return repository().getById(id);
   }
+
 
   /**
    * 根据 ID 查询
@@ -236,13 +242,24 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    * @return Entity对象，如果查询不到返回null
    */
   default <O> O getById(K id, Class<O> clazz) {
-    return this.projection(clazz, repository().findById(id).orElse(null));
+    return this.projection(clazz, repository().getById(id));
+  }
+
+  /**
+   * 判断实体是否为新实体：主键为空，或主键在当前作用域内不存在。
+   *
+   * @param entity 实体
+   * @return 是否新实体
+   */
+  default boolean isNew(T entity) {
+    var id = repository().entityMeta().requireIdColumn().get(entity);
+    return id == null || !repository().existsById(repository().keyClass().cast(id));
   }
 
   /**
    * 查询总记录数
    *
-   * @return
+   * @return 记录数
    */
   default long count() {
     return repository().count();
@@ -254,8 +271,10 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
   * @return
   */
   default long countOk() {
-    return repository().countOk();
+    var repo = repository();
+    return repo.count(repo.select().eq(repo.column(EntityMeta.STATUS_COLUMN), "ok"));
   }
+
 
   /**
    * 根据 自定义查询条件，查询总记录数
@@ -264,10 +283,9 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    * @return
    */
   default long count(CustomQuery query) {
-    var sql = repository().newSelect("t").column("count(1)");
-    query.buildSql(sql);
-    return repository().getOne(sql, Long.class);
+    return repository().count(query.buildSql(repository().select("t")));
   }
+
 
   /**
    * 检查是否存在记录
@@ -284,11 +302,8 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    * @return 是否存在
    */
   default boolean exists(CustomQuery search) {
-    var sql = repository().newSelect("t").column("t.id");
-    search.buildSql(sql);
-    sql.limit(1);
-
-    return Objects.nonNull(repository().getOne(sql, repository().keyClass()));
+    return repository().exists(search.buildSql(repository().select("t")));
   }
+
 
 }

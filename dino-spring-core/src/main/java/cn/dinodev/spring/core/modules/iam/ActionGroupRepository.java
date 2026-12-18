@@ -5,8 +5,7 @@ package cn.dinodev.spring.core.modules.iam;
 
 import java.util.List;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
-import org.springframework.data.jdbc.repository.query.Query;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -14,15 +13,18 @@ import org.springframework.data.jdbc.repository.query.Query;
  * @date 2022-05-04 23:19:34
  */
 
-public interface ActionGroupRepository extends CrudRepositoryBase<ActionGroupEntity, Long> {
+public interface ActionGroupRepository extends DinoRepository<ActionGroupEntity, Long> {
 
   /**
-   * 通过用户类型查询所有权限
-   * @param userType
-   * @param class1
-   * @return
+   * 查询通用及指定用户类型的功能组
+   *
+   * @param userType 用户类型
+   * @param cls 结果类型
+   * @return 功能组
    */
-  @Query("SELECT * FROM iam_action_group WHERE user_type IS NULL OR user_type = :userType")
-  List<ActionGroupVo> findAllByUserType(String userType, Class<ActionGroupVo> class1);
+  default List<ActionGroupVo> findAllByUserType(String userType, Class<ActionGroupVo> cls) {
+    var userTypeCol = column("user_type");
+    return queryList(select().anyOf(g -> g.isNull(userTypeCol).eq(userTypeCol, userType)), cls);
+  }
 
 }

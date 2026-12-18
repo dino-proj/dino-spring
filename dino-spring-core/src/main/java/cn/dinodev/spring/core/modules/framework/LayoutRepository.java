@@ -3,12 +3,12 @@
 
 package cn.dinodev.spring.core.modules.framework;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  * @Author: Jack
  * @Date: 2021/11/24 10:14
  */
 
-public interface LayoutRepository extends CrudRepositoryBase<LayoutEntity, Long> {
+public interface LayoutRepository extends DinoRepository<LayoutEntity, Long> {
 }

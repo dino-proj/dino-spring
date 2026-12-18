@@ -14,8 +14,6 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.projection.ProjectionFactory;
 import org.springframework.stereotype.Service;
 
 import cn.dinodev.spring.commons.utils.TypeUtils;
@@ -30,9 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @Slf4j
 public class ProjectionService {
-  @Autowired
-  private ProjectionFactory projectionFactory;
-
   /**
    * 将source对象的属性投影到projectionType对象中
    * @param <P> source对象类型
@@ -46,7 +41,7 @@ public class ProjectionService {
       return null;
     }
     if (projectionType.isInterface()) {
-      return projectionFactory.createNullableProjection(projectionType, source);
+      return InterfaceProjections.create(projectionType, source);
     } else {
       try {
         R inst = TypeUtils.newInstance(projectionType);

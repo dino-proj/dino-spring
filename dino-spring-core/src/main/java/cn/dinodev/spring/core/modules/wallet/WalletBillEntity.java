@@ -54,7 +54,7 @@ public class WalletBillEntity extends TenantRowEntityBase<Long> {
   private String orderType;
 
   @Schema(description = "订单信息")
-  @Column(name = "[order]", nullable = true, columnDefinition = "jsonb")
+  @Column(name = "order", nullable = true, columnDefinition = "jsonb")
   private Serializable order;
 
 }

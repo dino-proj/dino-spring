@@ -12,9 +12,9 @@ import java.util.stream.Collectors;
 import jakarta.annotation.Nonnull;
 
 import cn.dinodev.spring.commons.Scope;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
-import org.springframework.data.jdbc.repository.query.Query;
-import org.springframework.data.repository.NoRepositoryBean;
+import cn.dinodev.spring.data.repository.DinoRepository;
+import cn.dinodev.spring.data.repository.NoRepositoryBean;
+import cn.dinodev.spring.data.scope.DataScope;
 
 /**
  *
@@ -22,7 +22,7 @@ import org.springframework.data.repository.NoRepositoryBean;
  */
 
 @NoRepositoryBean
-public interface ConfigurationRepository<T extends Configuration> extends CrudRepositoryBase<T, Long> {
+public interface ConfigurationRepository<T extends Configuration> extends DinoRepository<T, Long> {
 
   /**
    * 根据Key查询一组属性
@@ -42,8 +42,10 @@ public interface ConfigurationRepository<T extends Configuration> extends CrudRe
    * @param scopeNames Scope名称集合
    * @return
    */
-  @Query("SELECT * FROM #{#tableName} WHERE tenant_id = :tenantId AND conf_key = :key AND scope IN (:scopeNames)")
-  List<T> queryPropertiesByKeyInScopeNames(String tenantId, String key, List<String> scopeNames);
+  default List<T> queryPropertiesByKeyInScopeNames(String tenantId, String key, List<String> scopeNames) {
+    return DataScope.runAsTenant(tenantId,
+        () -> list(select().eq(column("conf_key"), key).in(column("scope"), scopeNames)));
+  }
 
   /**
    * 查询一个属性
@@ -66,7 +68,9 @@ public interface ConfigurationRepository<T extends Configuration> extends CrudRe
    * @return
    */
   default List<T> queryPropertiesByGroupInScope(String tenantId, String group, @Nonnull Scope... scopes) {
-    return queryPropertiesByKeyPatternInScopeNames(tenantId, group + "%", scopeNames(scopes));
+    final List<String> names = scopeNames(scopes);
+    return DataScope.runAsTenant(tenantId,
+        () -> list(select().startsWith(column("conf_key"), group).in(column("scope"), names)));
   }
 
   /**
@@ -76,8 +80,10 @@ public interface ConfigurationRepository<T extends Configuration> extends CrudRe
    * @param scopeNames Scope名称集合
    * @return
    */
-  @Query("SELECT * FROM #{#tableName} WHERE tenant_id = :tenantId AND conf_key LIKE :keyPattern AND scope IN (:scopeNames)")
-  List<T> queryPropertiesByKeyPatternInScopeNames(String tenantId, String keyPattern, List<String> scopeNames);
+  default List<T> queryPropertiesByKeyPatternInScopeNames(String tenantId, String keyPattern, List<String> scopeNames) {
+    return DataScope.runAsTenant(tenantId,
+        () -> list(select().likePattern(column("conf_key"), keyPattern).in(column("scope"), scopeNames)));
+  }
 
   /**
    * 将Scope转换为名称列表，用于SQL参数绑定

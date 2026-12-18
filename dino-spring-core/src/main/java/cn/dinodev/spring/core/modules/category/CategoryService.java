@@ -4,6 +4,7 @@
 package cn.dinodev.spring.core.modules.category;
 
 import cn.dinodev.spring.commons.utils.TypeUtils;
+import cn.dinodev.spring.data.domain.TenantLevel;
 import cn.dinodev.spring.core.entity.Code;
 import cn.dinodev.spring.core.service.CategoryServiceBase;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
@@ -24,14 +25,18 @@ public abstract class CategoryService<E extends CategoryEntityBase, N extends Tr
     if (parentId == null) {
       parentId = 0L;
     }
-    var sql = repository().newSelect("t1");
-    sql.leftJoin(repository().tableName(), "t2", "t1.id = t2.parent_id and t2.status='ok'");
-    sql.columns("t1.id as value, t1.name as label, t1.icon, count(t2.id) as child_count");
+    var repo = repository();
+    var sql = repo.select("t1");
+    var sameTenant = repo.entityMeta().getTenantLevel() == TenantLevel.ROW ? " AND t2.tenant_id = t1.tenant_id" : "";
+    sql.leftJoinRaw(repo.table(), "t2", "t1.id = t2.parent_id AND t2.status = ?" + sameTenant,
+        Code.STATUS.OK.name().toLowerCase());
+    sql.column("t1.id", "value").column("t1.name", "label").column("t1.icon")
+        .columnRawAs("count(t2.id)", "child_count");
     sql.eqIfNotNull("t1.parent_id", parentId);
     sql.like("t1.name", keyword);
     sql.eq("t1.status", Code.STATUS.OK.name().toLowerCase());
     sql.groupBy("t1.id");
-    return repository().queryList(sql, TypeUtils.getGenericSuperclassParamClass(this, CategoryService.class, 1));
+    return repo.queryList(sql, TypeUtils.getGenericSuperclassParamClass(this, CategoryService.class, 1));
   }
 
 }

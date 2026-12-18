@@ -1,0 +1,380 @@
+// Copyright 2024 dinosdev.cn.
+// SPDX-License-Identifier: Apache-2.0
+
+package cn.dinodev.spring.data.repository;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+
+import cn.dinodev.spring.commons.context.DinoContextThreadLocalImpl;
+import cn.dinodev.spring.commons.page.PageRequest;
+import cn.dinodev.spring.commons.sys.Tenant;
+import cn.dinodev.spring.commons.page.Sort;
+import cn.dinodev.spring.data.fixture.Account;
+import cn.dinodev.spring.data.fixture.Ledger;
+import cn.dinodev.spring.data.fixture.Note;
+import cn.dinodev.spring.data.fixture.Profile;
+import cn.dinodev.spring.data.fixture.Repositories.AccountRepository;
+import cn.dinodev.spring.data.fixture.Repositories.BadRepository;
+import cn.dinodev.spring.data.fixture.Repositories.LedgerRepository;
+import cn.dinodev.spring.data.fixture.Repositories.NoteRepository;
+import cn.dinodev.spring.data.fixture.Repositories.ProfileRepository;
+import cn.dinodev.spring.data.fixture.TestDataConfig;
+import cn.dinodev.spring.data.repository.support.RepositoryContext;
+import cn.dinodev.spring.data.repository.support.RepositoryProxies;
+import cn.dinodev.spring.data.scope.DataScope;
+import cn.dinodev.spring.data.scope.MissingTenantException;
+import cn.dinodev.sql.builder.SelectSqlBuilder;
+
+@SpringJUnitConfig(TestDataConfig.class)
+@DisplayName("数据作用域：租户隔离与逻辑删除")
+class DataScopeIsolationTest {
+
+  @Autowired
+  private NoteRepository notes;
+
+  @Autowired
+  private AccountRepository accounts;
+
+  @Autowired
+  private LedgerRepository ledgers;
+
+  @Autowired
+  private ProfileRepository profiles;
+
+  @Autowired
+  private JdbcTemplate jdbc;
+
+  @Autowired
+  private RepositoryContext ctx;
+
+  private Note noteA;
+  private Note noteB;
+
+  @BeforeEach
+  void setUp() {
+    jdbc.update("DELETE FROM t_note");
+    jdbc.update("DELETE FROM t_account");
+    noteA = DataScope.runAsTenant("ta", () -> notes.insert(new Note("same")));
+    noteB = DataScope.runAsTenant("tb", () -> notes.insert(new Note("same")));
+  }
+
+  @Nested
+  @DisplayName("行级租户")
+  class RowTenant {
+
+    @Test
+    @DisplayName("没有租户上下文时访问租户实体直接失败")
+    void failClosedWithoutTenant() {
+      assertThrows(MissingTenantException.class, () -> notes.findAll());
+      assertThrows(MissingTenantException.class, () -> notes.insert(new Note("x")));
+      assertThrows(MissingTenantException.class, () -> notes.select());
+      assertEquals(0, accounts.count(), "non-tenant entity needs no tenant");
+    }
+
+    @Test
+    @DisplayName("插入自动写入当前租户，查询只看到本租户")
+    void readIsolated() {
+      assertEquals("ta", noteA.getTenantId());
+      assertNotNull(noteA.getId());
+      DataScope.runAsTenant("ta", () -> {
+        assertEquals(List.of(noteA.getId()), notes.findAll().stream().map(Note::getId).toList());
+        assertTrue(notes.findById(noteB.getId()).isEmpty());
+        assertFalse(notes.existsById(noteB.getId()));
+        assertTrue(notes.findAllById(List.of(noteA.getId(), noteB.getId())).stream()
+            .allMatch(n -> "ta".equals(n.getTenantId())));
+        assertEquals(1, notes.findByTitle("same").size());
+        assertEquals(1, notes.findEither("same", "other").size(), "OR must not bypass tenant scope");
+        assertEquals(1, notes.count());
+      });
+    }
+
+    @Test
+    @DisplayName("不能修改 / 删除其他租户的数据")
+    void writeIsolated() {
+      DataScope.runAsTenant("ta", () -> {
+        noteB.setTitle("hacked");
+        assertFalse(notes.update(noteB));
+        assertFalse(notes.updateById(noteB.getId(), "title", "hacked"));
+        assertEquals(0, notes.updateStatusByIds(List.of(noteB.getId()), "locked"));
+        assertFalse(notes.deleteById(noteB.getId()));
+        assertEquals(0, notes.execute(notes.hardDelete().eq("id", noteB.getId())));
+      });
+      final Note stored = DataScope.runAsTenant("tb", () -> notes.getById(noteB.getId()));
+      assertEquals("same", stored.getTitle());
+      assertEquals("ok", stored.getStatus());
+    }
+
+    @Test
+    @DisplayName("插入其他租户的数据、修改租户列都被拒绝")
+    void tenantColumnProtected() {
+      final Note foreign = new Note("x");
+      foreign.setTenantId("tb");
+      DataScope.runAsTenant("ta", () -> {
+        assertThrows(IllegalStateException.class, () -> notes.insert(foreign));
+        assertThrows(IllegalArgumentException.class, () -> notes.updateById(noteA.getId(), "tenantId", "tb"));
+        assertThrows(IllegalArgumentException.class, () -> notes.updateById(noteA.getId(), "nope", 1));
+        assertThrows(IllegalArgumentException.class, () -> notes.insert().set("tenant_id", "tb"));
+        assertThrows(IllegalStateException.class,
+            () -> notes.execute(notes.update().set("\"tenant_id\"", "tb").eq("id", noteA.getId())));
+        assertThrows(IllegalStateException.class,
+            () -> notes.execute(notes.update().set("t_note.tenant_id", "tb").eq("id", noteA.getId())));
+        assertThrows(IllegalStateException.class, () -> notes.execute(notes.update()
+            .innerJoin("t_account", "a", "a.id", "t_note.title").set("a.balance", 0).eq("id", noteA.getId())));
+        assertThrows(IllegalStateException.class, () -> notes.execute(notes.insert().set("id", noteB.getId())
+            .set("title", "taken").onConflictDoUpdate(List.of("id"))));
+      });
+      assertEquals("tb", DataScope.runAsTenant("tb", () -> notes.getById(noteB.getId()).getTenantId()));
+    }
+
+    @Test
+    @DisplayName("自行创建的构建器只能在系统作用域执行；系统作用域跨租户")
+    void foreignBuilderAndSystemScope() {
+      final SelectSqlBuilder raw = SelectSqlBuilder.create(notes.dialect(), "t_note");
+      DataScope.runAsTenant("ta", () -> assertThrows(IllegalStateException.class, () -> notes.list(raw)));
+      assertEquals(2, DataScope.runAsSystem("test: cross tenant", () -> notes.list(raw)).size());
+      assertEquals(2, DataScope.runAsSystem("test: cross tenant", () -> notes.findAll()).size());
+      final Note platform = DataScope.runAsSystem("test: platform row", () -> notes.insert(new Note("platform")));
+      assertEquals(null, platform.getTenantId(), "system scope keeps the entity tenant");
+      DataScope.runAsTenant("ta", () -> assertTrue(notes.findById(platform.getId()).isEmpty()));
+      assertThrows(IllegalArgumentException.class, () -> DataScope.runAsSystem(" ", () -> 1));
+    }
+
+    @Test
+    @DisplayName("默认使用请求上下文中的租户")
+    void requestContextTenant() {
+      final Tenant tenant = org.mockito.Mockito.mock(Tenant.class);
+      org.mockito.Mockito.when(tenant.getId()).thenReturn("tb");
+      DinoContextThreadLocalImpl.setCurrentTenant(tenant);
+      try {
+        assertEquals(List.of(noteB.getId()), notes.findAll().stream().map(Note::getId).toList());
+        assertEquals("ta", DataScope.runAsTenant("ta", () -> notes.findAll().get(0).getTenantId()));
+      } finally {
+        DinoContextThreadLocalImpl.setCurrentTenant(null);
+      }
+    }
+
+    @Test
+    @DisplayName("作用域跨线程传播")
+    void propagation() throws Exception {
+      final java.util.concurrent.Callable<Long> task = DataScope.runAsTenant("ta",
+          () -> DataScope.wrap(() -> notes.count()));
+      final var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+      try {
+        assertEquals(1L, pool.submit(task).get());
+      } finally {
+        pool.shutdown();
+      }
+    }
+  }
+
+  @Nested
+  @DisplayName("逻辑删除")
+  class LogicalDeletion {
+
+    @Test
+    @DisplayName("删除改为更新状态，默认查询过滤，withDeleted 可查询且仍受租户限制")
+    void softDelete() {
+      DataScope.runAsTenant("ta", () -> {
+        assertTrue(notes.deleteById(noteA.getId()));
+        assertTrue(notes.findById(noteA.getId()).isEmpty());
+        assertEquals(0, notes.count());
+        assertFalse(notes.update(noteA), "deleted rows are not updatable by default");
+        final Note deleted = notes.withDeleted().findById(noteA.getId()).orElseThrow();
+        assertEquals("deleted", deleted.getStatus());
+        assertTrue(notes.withDeleted().findById(noteB.getId()).isEmpty(), "withDeleted keeps tenant scope");
+        assertEquals(1, notes.withDeleted().count());
+      });
+      assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM t_note WHERE id = ?", Long.class, noteA.getId()));
+    }
+
+    @Test
+    @DisplayName("deleteWhere 空条件被拒绝")
+    void deleteWhereRequiresCondition() {
+      DataScope.runAsTenant("ta",
+          () -> assertThrows(IllegalStateException.class, () -> notes.deleteWhere(w -> w.eqIfNotNull("title", null))));
+    }
+  }
+
+  @Nested
+  @DisplayName("表级 / Schema 级租户")
+  class PhysicalTenant {
+
+    @Test
+    @DisplayName("表级租户写入各自的物理表")
+    void tablePerTenant() {
+      final Ledger ledger = new Ledger();
+      ledger.setAmount(10L);
+      DataScope.runAsTenant("ta", () -> ledgers.insert(ledger));
+      assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM t_ledger_ta", Long.class));
+      assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM t_ledger_tb", Long.class));
+      assertEquals(0, DataScope.runAsTenant("tb", () -> ledgers.count()));
+      assertThrows(MissingTenantException.class, () -> ledgers.count());
+      assertThrows(MissingTenantException.class, () -> DataScope.runAsSystem("test", () -> ledgers.count()));
+      assertThrows(IllegalArgumentException.class, () -> DataScope.runAsTenant("a\"; drop", () -> ledgers.count()));
+    }
+
+    @Test
+    @DisplayName("Schema 级租户访问各自的 schema")
+    void schemaPerTenant() {
+      final Profile profile = new Profile();
+      profile.setNick("n");
+      DataScope.runAsTenant("tb", () -> profiles.insert(profile));
+      assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM tb.t_profile", Long.class));
+      assertEquals(0, DataScope.runAsTenant("ta", () -> profiles.count()));
+      assertEquals("n", DataScope.runAsTenant("tb", () -> profiles.getById(profile.getId()).getNick()));
+    }
+  }
+
+  @Nested
+  @DisplayName("映射与仓库")
+  class Mapping {
+
+    @Test
+    @DisplayName("JSON 列、枚举、保留字列、Transient 字段")
+    void columns() {
+      final Note note = new Note("json");
+      note.setTags(List.of("a", "b"));
+      note.setLevel(Note.Level.HIGH);
+      note.setOrder(3);
+      note.setIgnored("x");
+      note.setExtra("plain text");
+      final Note loaded = DataScope.runAsTenant("ta", () -> notes.getById(notes.insert(note).getId()));
+      assertEquals(List.of("a", "b"), loaded.getTags());
+      assertEquals(Note.Level.HIGH, loaded.getLevel());
+      assertEquals(3, loaded.getOrder());
+      assertEquals("plain text", loaded.getExtra(), "Object JSON field holding a string is serialized as JSON");
+      assertEquals(null, loaded.getIgnored());
+      assertNotNull(loaded.getCreateAt());
+    }
+
+    @Test
+    @DisplayName("注册了字符串转换器的枚举按转换器写入与查询")
+    void convertedEnum() {
+      final Note note = new Note("graded");
+      note.setGrade(Note.Grade.HIGH);
+      DataScope.runAsTenant("ta", () -> notes.insert(note));
+      assertEquals("g_high", jdbc.queryForObject("SELECT grade FROM t_note WHERE id = ?", String.class, note.getId()));
+      DataScope.runAsTenant("ta", () -> {
+        assertEquals(Note.Grade.HIGH, notes.getById(note.getId()).getGrade());
+        assertEquals(1, notes.list(notes.select().eq("grade", Note.Grade.HIGH)).size());
+      });
+    }
+
+    @Test
+    @DisplayName("updateById 接受列名形式的 update_at")
+    void updateByColumnName() {
+      final java.util.Date at = new java.util.Date(0);
+      DataScope.runAsTenant("ta", () -> assertTrue(notes.updateById(noteA.getId(),
+          Map.of("update_at", at, "title", "renamed"))));
+      assertEquals("renamed", DataScope.runAsTenant("ta", () -> notes.getById(noteA.getId()).getTitle()));
+    }
+
+    @Test
+    @DisplayName("乐观锁")
+    void optimisticLock() {
+      final Account account = new Account();
+      account.setId("acc1");
+      account.setBalance(10L);
+      account.setVersion(1L);
+      accounts.insert(account);
+      account.setBalance(20L);
+      assertTrue(accounts.update(account));
+      assertEquals(2L, account.getVersion());
+      account.setVersion(1L);
+      assertThrows(OptimisticLockingFailureException.class, () -> accounts.update(account));
+      assertTrue(accounts.updateByIdWithVersion("acc1", Map.of("balance", 30L), 2L));
+      assertFalse(accounts.updateByIdWithVersion("acc1", Map.of("balance", 40L), 2L));
+      assertEquals(30L, accounts.getById("acc1").getBalance());
+    }
+
+    @Test
+    @DisplayName("分页与排序：属性映射为列，非法排序字段被拒绝")
+    void paging() {
+      DataScope.runAsTenant("ta", () -> {
+        notes.insert(new Note("b"));
+        notes.insert(new Note("c"));
+        final var page = notes.findAll(PageRequest.of(0, 2, Sort.desc("title")));
+        assertEquals(3, page.getTotalElements());
+        assertEquals(List.of("same", "c"), page.getContent().stream().map(Note::getTitle).toList());
+        assertThrows(IllegalArgumentException.class,
+            () -> notes.findAll(PageRequest.of(0, 2, Sort.asc("title; DROP TABLE t_note"))));
+        final Map<String, Long> ids = notes.queryForMap(notes.select().columns("title", "id"), "title", String.class,
+            "id", Long.class);
+        assertEquals(noteA.getId(), ids.get("same"));
+        assertEquals(3, ids.size());
+      });
+    }
+
+    @Test
+    @DisplayName("批量插入：按列组合分组批处理，主键按顺序回写，租户与审计字段自动填充")
+    void insertAllBatch() {
+      final List<Note> batch = new java.util.ArrayList<>();
+      for (int i = 0; i < 7; i++) {
+        final Note note = new Note("batch" + i);
+        if (i % 2 == 0) {
+          note.setOrder(i);
+          note.setTags(List.of("t" + i));
+        }
+        batch.add(note);
+      }
+      DataScope.runAsTenant("ta", () -> notes.insertAll(batch));
+      assertTrue(batch.stream().allMatch(n -> n.getId() != null && "ta".equals(n.getTenantId())));
+      assertEquals(7, batch.stream().map(Note::getId).distinct().count());
+      DataScope.runAsTenant("ta", () -> {
+        for (Note expected : batch) {
+          final Note loaded = notes.getById(expected.getId());
+          assertEquals(expected.getTitle(), loaded.getTitle(), "generated id written back in order");
+          assertEquals(expected.getOrder(), loaded.getOrder());
+          assertEquals(expected.getTags(), loaded.getTags());
+          assertNotNull(loaded.getCreateAt());
+        }
+      });
+      final Account withId = new Account();
+      withId.setId("batch-acc");
+      withId.setBalance(1L);
+      withId.setVersion(0L);
+      accounts.insertAll(List.of(withId));
+      assertEquals(1L, accounts.getById("batch-acc").getBalance());
+    }
+
+    @Test
+    @DisplayName("分页：不满一页时不再单独 count，总数仍然正确")
+    void pageTotals() {
+      DataScope.runAsTenant("ta", () -> {
+        for (int i = 0; i < 4; i++) {
+          notes.insert(new Note("p" + i));
+        }
+        assertEquals(5, notes.findAll(PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(5, notes.findAll(PageRequest.of(0, 2)).getTotalElements());
+        final var last = notes.findAll(PageRequest.of(2, 2));
+        assertEquals(1, last.getContent().size());
+        assertEquals(5, last.getTotalElements());
+        final var beyond = notes.findAll(PageRequest.of(5, 2));
+        assertTrue(beyond.getContent().isEmpty());
+        assertEquals(5, beyond.getTotalElements());
+      });
+    }
+
+    @Test
+    @DisplayName("仓库接口中的抽象方法在创建时被拒绝")
+    void abstractMethodsRejected() {
+      assertThrows(IllegalStateException.class, () -> RepositoryProxies.create(BadRepository.class, ctx));
+    }
+  }
+}

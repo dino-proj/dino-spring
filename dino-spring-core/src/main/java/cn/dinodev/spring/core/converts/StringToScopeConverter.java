@@ -7,7 +7,6 @@ import java.util.Set;
 
 import org.springframework.core.convert.TypeDescriptor;
 import org.springframework.core.convert.converter.GenericConverter;
-import org.springframework.data.convert.ReadingConverter;
 import org.springframework.stereotype.Component;
 
 import cn.dinodev.spring.commons.Scope;
@@ -19,7 +18,6 @@ import cn.dinodev.spring.commons.utils.TypeUtils;
  * @author Cody Lu
  */
 @Component
-@ReadingConverter
 public class StringToScopeConverter implements GenericConverter {
 
   @Override

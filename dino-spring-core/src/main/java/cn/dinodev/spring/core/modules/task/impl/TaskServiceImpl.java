@@ -17,10 +17,9 @@ import cn.dinodev.spring.core.modules.task.TaskRepository;
 import cn.dinodev.spring.core.modules.task.TaskService;
 import cn.dinodev.spring.core.modules.task.TaskVo;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 import cn.dinodev.spring.data.domain.IdService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,19 +42,8 @@ public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements 
   @Autowired
   private AsyncWorker asyncWorker;
 
-  private final JdbcAggregateTemplate jdbcAggregateTemplate;
-
-  /**
-   * 构造任务服务实现
-   * 
-   * @param jdbcAggregateTemplate JDBC 聚合模板
-   */
-  public TaskServiceImpl(JdbcAggregateTemplate jdbcAggregateTemplate) {
-    this.jdbcAggregateTemplate = jdbcAggregateTemplate;
-  }
-
   @Override
-  public CrudRepositoryBase<TaskEntity, String> repository() {
+  public DinoRepository<TaskEntity, String> repository() {
     return taskRepository;
   }
 
@@ -74,9 +62,7 @@ public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements 
         .taskTimeout(timeout == null ? -1L : timeout.toMillis())
         .status(Code.TASK.INIT.getName())
         .build();
-
-    this.beforeSaveEntity(taskEntity);
-    taskEntity = this.jdbcAggregateTemplate.insert(taskEntity);
+    taskEntity = this.taskRepository.insert(taskEntity);
     startTask(taskEntity, timeout, task);
 
     return projection(TaskVo.class, taskEntity);
@@ -95,8 +81,7 @@ public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements 
         .taskTimeout(timeout == null ? -1L : timeout.toMillis())
         .status(Code.TASK.INIT.getName())
         .build();
-    this.beforeSaveEntity(taskEntity);
-    taskEntity = this.jdbcAggregateTemplate.insert(taskEntity);
+    taskEntity = this.taskRepository.insert(taskEntity);
     startTask(taskEntity, timeout, task);
 
     return projection(TaskVo.class, taskEntity);

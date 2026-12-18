@@ -10,14 +10,13 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.apache.commons.codec.digest.HmacAlgorithms;
 import org.apache.commons.codec.digest.HmacUtils;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -28,7 +27,8 @@ import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.core.modules.login.config.LoginModuleProperties;
 import cn.dinodev.spring.core.security.config.SecurityProperties;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
+import cn.dinodev.spring.data.scope.DataScope;
 import cn.dinodev.sql.builder.SelectSqlBuilder;
 import lombok.extern.slf4j.Slf4j;
 
@@ -54,18 +54,9 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
   @Autowired
   private TokenRepository tokenRepository;
 
-  private final JdbcAggregateTemplate jdbcAggregateTemplate;
-
-  /**
-   * 构造函数
-   * @param jdbcAggregateTemplate JDBC聚合模板
-   */
-  public TokenService(JdbcAggregateTemplate jdbcAggregateTemplate) {
-    this.jdbcAggregateTemplate = jdbcAggregateTemplate;
-  }
 
   @Override
-  public CrudRepositoryBase<TokenEntity, String> repository() {
+  public DinoRepository<TokenEntity, String> repository() {
     return this.tokenRepository;
   }
 
@@ -76,6 +67,10 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
    * @return
    */
   public Token genLoginToken(TokenPrincaple princ, String secretKey) {
+    return inTokenScope(princ, () -> doGenLoginToken(princ, secretKey));
+  }
+
+  private Token doGenLoginToken(TokenPrincaple princ, String secretKey) {
     Optional<TokenEntity> dbOptional = this.repository().findById(this.generateTokenId(princ));
     TokenEntity token = new TokenEntity();
     long time = System.currentTimeMillis();
@@ -93,8 +88,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
     if (dbOptional.isPresent()) {
       this.save(token);
     } else {
-      this.beforeSaveEntity(token);
-      this.jdbcAggregateTemplate.insert(token);
+      this.tokenRepository.insert(token);
     }
 
     var tokenResult = this.projection(Token.class, token);
@@ -113,7 +107,17 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
    * @param princ
    */
   public void clearLoginToken(TokenPrincaple princ) {
-    this.removeById(this.generateTokenId(princ));
+    inTokenScope(princ, () -> this.removeById(this.generateTokenId(princ)));
+  }
+
+  /**
+   * Token 按主体所属租户存取：有租户时以该租户身份执行；平台用户（无租户）以系统身份执行。
+   */
+  private <R> R inTokenScope(TokenPrincaple princ, Supplier<R> action) {
+    if (StringUtils.isBlank(princ.getTenantId())) {
+      return DataScope.runAsSystem("platform user token", action);
+    }
+    return DataScope.runAsTenant(princ.getTenantId(), action);
   }
 
   /**
@@ -124,7 +128,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
    * @return
    */
   public boolean checkLoginToken(TokenPrincaple princ, String token) {
-    var tokenEntity = this.tokenRepository.findById(this.generateTokenId(princ));
+    var tokenEntity = inTokenScope(princ, () -> this.tokenRepository.findById(this.generateTokenId(princ)));
     // 不存在
     if (tokenEntity.isEmpty()) {
       return false;
@@ -146,7 +150,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
    * @return
    */
   public Optional<Token> refreshLoginToken(TokenPrincaple princ, String secretKey, String refreshToken) {
-    var tokenEntity = this.tokenRepository.findById(this.generateTokenId(princ));
+    var tokenEntity = inTokenScope(princ, () -> this.tokenRepository.findById(this.generateTokenId(princ)));
     // 不存在
     if (tokenEntity.isEmpty()) {
       return Optional.empty();
@@ -300,13 +304,8 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
    * @return
    */
   public void clearUserToken(String userId, String userType) {
-    SelectSqlBuilder sqlBuilder = repository().newSelect().eq("user_id", userId).eq("user_type", userType);
-    List<TokenEntity> list = repository().queryList(sqlBuilder);
-    if (CollectionUtils.isNotEmpty(list)) {
-      list.forEach(token -> {
-        this.removeById(token.getId());
-      });
-    }
+    DataScope.runAsSystem("clear all tokens of a user", () -> tokenRepository
+        .deleteWhere(w -> w.eq("user_id", userId).eq("user_type", userType)));
   }
 
   /**
@@ -318,14 +317,11 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
   *
   */
   public void clearUserTokenExcept(String userId, String userType, String exceptToken) {
-    SelectSqlBuilder sqlBuilder = repository().newSelect().eq("user_id", userId).eq("user_type", userType);
-    List<TokenEntity> list = repository().queryList(sqlBuilder);
-    if (CollectionUtils.isNotEmpty(list)) {
-      list.forEach(t -> {
-        if (!t.getToken().equalsIgnoreCase(exceptToken)) {
-          this.removeById(t.getId());
-        }
-      });
-    }
+    DataScope.runAsSystem("clear other tokens of a user", () -> {
+      SelectSqlBuilder sqlBuilder = tokenRepository.select().eq("user_id", userId).eq("user_type", userType);
+      List<TokenEntity> list = tokenRepository.list(sqlBuilder);
+      list.stream().filter(t -> !t.getToken().equalsIgnoreCase(exceptToken))
+          .forEach(t -> tokenRepository.deleteById(t.getId()));
+    });
   }
 }

@@ -4,10 +4,10 @@
 package cn.dinodev.spring.commons.request;
 
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.lang.NonNull;
+
+import cn.dinodev.spring.commons.page.PageRequest;
+import cn.dinodev.spring.commons.page.Sort;
 
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -48,14 +48,14 @@ public class PageReq {
    * 示例:
    * <code>
    * PageReq pageReq = new PageReq(0, 10);
-   * Pageable pageable = pageReq.pageable();
+   * PageRequest pageable = pageReq.pageable();
    * // 生成的分页请求对象将会请求第0页，每页10条记录
    * </code>
    * </pre>
    *
    * @return 分页请求对象
    */
-  public Pageable pageable() {
+  public PageRequest pageable() {
     return PageRequest.of(pn, pl);
   }
 
@@ -67,7 +67,7 @@ public class PageReq {
    * <code>
    * SortReq sortReq = new SortReq(List.of("name:desc"));
    * PageReq pageReq = new PageReq(0, 10);
-   * Pageable pageable = pageReq.pageable(sortReq);
+   * PageRequest pageable = pageReq.pageable(sortReq);
    * // 生成的分页请求对象将会请求第0页，每页10条记录，并按照name降序排序
    * </code>
    * </pre>
@@ -75,7 +75,7 @@ public class PageReq {
    * @param sortReq 排序请求对象
    * @return 分页请求对象
    */
-  public Pageable pageable(SortReq sortReq) {
+  public PageRequest pageable(SortReq sortReq) {
     return PageRequest.of(pn, pl, sortReq == null ? Sort.unsorted() : sortReq.sortable());
   }
 
@@ -87,7 +87,7 @@ public class PageReq {
    * <code>
    * SortReq sortReq = new SortReq(List.of("name:desc"));
    * PageReq pageReq = new PageReq(0, 10);
-   * Pageable pageable = pageReq.pageable(sortReq, "user_");
+   * PageRequest pageable = pageReq.pageable(sortReq, "user_");
    * // 生成的分页请求对象将会请求第0页，每页10条记录，并按照user_name降序排序
    * </code>
    * </pre>
@@ -96,7 +96,7 @@ public class PageReq {
    * @param prefix 排序属性的前缀
    * @return 分页请求对象
    */
-  public Pageable pageable(SortReq sortReq, String prefix) {
+  public PageRequest pageable(SortReq sortReq, String prefix) {
     Sort sort = Sort.unsorted();
     if (sortReq != null) {
       sort = sortReq.sortable(prefix);
@@ -112,7 +112,7 @@ public class PageReq {
    * <code>
    * Sort sort = Sort.by(Sort.Order.desc("name"));
    * PageReq pageReq = new PageReq(0, 10);
-   * Pageable pageable = pageReq.pageable(sort);
+   * PageRequest pageable = pageReq.pageable(sort);
    * // 生成的分页请求对象将会请求第0页，每页10条记录，并按照name降序排序
    * </code>
    * </pre>
@@ -120,7 +120,7 @@ public class PageReq {
    * @param sort 排序对象
    * @return 分页请求对象
    */
-  public Pageable pageable(@NonNull Sort sort) {
+  public PageRequest pageable(@NonNull Sort sort) {
     return PageRequest.of(pn, pl, sort);
   }
 }

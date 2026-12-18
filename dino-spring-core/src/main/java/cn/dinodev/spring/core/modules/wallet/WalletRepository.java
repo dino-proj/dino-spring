@@ -1,11 +1,9 @@
 package cn.dinodev.spring.core.modules.wallet;
 
+import java.util.Map;
 import java.util.Optional;
 
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
-import org.springframework.data.jdbc.repository.query.Modifying;
-import org.springframework.data.jdbc.repository.query.Query;
-import org.springframework.transaction.annotation.Transactional;
+import cn.dinodev.spring.data.repository.DinoRepository;
 
 /**
  *
@@ -14,27 +12,28 @@ import org.springframework.transaction.annotation.Transactional;
  */
 
 public interface WalletRepository
-    extends CrudRepositoryBase<WalletEntity, Long> {
+    extends DinoRepository<WalletEntity, Long> {
 
   /**
-   * 更新账号余额
-   * @param accountId 账号id
-   * @param balance 余额
-   * @param oldVersion 旧版本号
-   * @param newVersion 新版本号
-   * @return
+   * 乐观锁更新余额
+   *
+   * @param accountId 账户ID
+   * @param balance 新余额
+   * @param oldVersion 当前版本
+   * @return 影响行数
    */
-  @Modifying
-  @Transactional(rollbackFor = Exception.class)
-  @Query("UPDATE sys_wallet SET balance = :balance, version = version + 1 WHERE id = :accountId AND version = :oldVersion")
-  int updateBalance(Long accountId, Long balance, Long oldVersion);
+  default int updateBalance(Long accountId, Long balance, Long oldVersion) {
+    return updateByIdWithVersion(accountId, Map.of("balance", balance), oldVersion) ? 1 : 0;
+  }
 
   /**
-   * 通过钱包所有者id查询钱包信息
-   * @param ownerId
-   * @param walletType
-   * @return
+   * 按所有者与钱包类型查询钱包
+   *
+   * @param ownerId 所有者
+   * @param walletType 钱包类型
+   * @return 钱包
    */
-  @Query("SELECT * FROM sys_wallet WHERE owner_id = :ownerId AND type = :walletType")
-  Optional<WalletEntity> findByOwnerId(String ownerId, String walletType);
+  default Optional<WalletEntity> findByOwnerId(String ownerId, String walletType) {
+    return findOne(select().eq(column("owner_id"), ownerId).eq(column("type"), walletType));
+  }
 }

@@ -4,7 +4,7 @@
 package cn.dinodev.spring.core.sys.audit;
 
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.data.dao.CrudRepositoryBase;
+import cn.dinodev.spring.data.repository.DinoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +20,7 @@ public class AuditLogService extends ServiceBase<AuditLogEntity, Long> {
   private AuditLogRepository auditLogRepository;
 
   @Override
-  public CrudRepositoryBase<AuditLogEntity, Long> repository() {
+  public DinoRepository<AuditLogEntity, Long> repository() {
     return auditLogRepository;
   }
 

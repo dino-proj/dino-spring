@@ -70,6 +70,24 @@ public final class Page<T> implements Serializable {
   }
 
   /**
+   * 当前页是否没有数据。
+   *
+   * @return 没有数据返回 true
+   */
+  public boolean isEmpty() {
+    return content.isEmpty();
+  }
+
+  /**
+   * 当前页是否有数据。
+   *
+   * @return 有数据返回 true
+   */
+  public boolean hasContent() {
+    return !content.isEmpty();
+  }
+
+  /**
    * @return 总条数
    */
   public long getTotalElements() {

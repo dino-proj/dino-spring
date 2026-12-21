@@ -274,6 +274,29 @@ class DataScopeIsolationTest {
     }
 
     @Test
+    @DisplayName("SqlParameterValue 原样绑定：带类型的 null 可用于数据库无法推断类型的位置")
+    void typedNullParameter() {
+      account("t1", 10L);
+      account("t2", 20L);
+      final String sql = "SELECT id FROM t_account WHERE CAST(:id AS VARCHAR) IS NULL OR id = :id ORDER BY id";
+      final Map<String, Object> nullId = new java.util.HashMap<>();
+      nullId.put("id", new org.springframework.jdbc.core.SqlParameterValue(java.sql.Types.VARCHAR, null));
+      assertEquals(List.of("t1", "t2"), accounts.nativeQuery(sql, nullId, String.class));
+      assertEquals(List.of("t2"), accounts.nativeQuery("SELECT id FROM t_account WHERE id = :id",
+          Map.of("id", new org.springframework.jdbc.core.SqlParameterValue(java.sql.Types.VARCHAR, "t2")), String.class));
+    }
+
+    @Test
+    @DisplayName("date 列映射到 java.util.Date 时返回普通 Date（java.sql.Date 不支持 toInstant）")
+    void dateColumnAsUtilDate() {
+      final java.util.Date day = accounts.nativeQueryOne("SELECT CAST('2026-03-03' AS DATE)", null,
+          java.util.Date.class).orElseThrow();
+      assertEquals(java.util.Date.class, day.getClass());
+      assertEquals(java.time.LocalDate.of(2026, 3, 3),
+          day.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate());
+    }
+
+    @Test
     @DisplayName("租户实体：只能在系统作用域执行，租户上下文中也不行")
     void tenantEntityRequiresSystemScope() {
       final String sql = "SELECT * FROM t_note";

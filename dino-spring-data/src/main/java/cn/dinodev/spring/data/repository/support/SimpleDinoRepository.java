@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -397,6 +398,10 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   }
 
   private Object nativeValue(final Object value) {
+    // 调用方显式指定了 SQL 类型（如带类型的 null），原样交给 JDBC
+    if (value instanceof SqlParameterValue) {
+      return value;
+    }
     if (value instanceof Collection<?> values) {
       return values.stream().map(ctx.codec()::toDbParameter).toList();
     }

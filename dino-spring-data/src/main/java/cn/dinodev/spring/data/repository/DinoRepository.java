@@ -228,6 +228,7 @@ public interface DinoRepository<T, K> {
    * 执行原生查询，仅用于构建器难以表达的 SQL（CTE、DISTINCT ON、LATERAL、jsonb 运算等）。
    * <ul>
    *   <li>参数一律使用命名占位符 {@code :name} 绑定，集合参数自动展开（{@code IN (:ids)}）；</li>
+   *   <li>值为 {@link org.springframework.jdbc.core.SqlParameterValue} 时原样绑定，可用于指定 null 的 SQL 类型；</li>
    *   <li>不追加逻辑删除条件，SQL 自行负责（如 {@code status = 'ok'}）；</li>
    *   <li>租户实体（行级 / 表级 / schema 级）只能在 {@code DataScope.runAsSystem(...)} 中执行，否则抛异常。</li>
    * </ul>

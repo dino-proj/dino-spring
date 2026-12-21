@@ -268,6 +268,9 @@ class DataScopeIsolationTest {
       assertEquals(1, accounts.nativeUpdate("UPDATE t_account SET balance = balance + :delta WHERE id = :id",
           Map.of("delta", 5L, "id", "n1")));
       assertEquals(15L, accounts.getById("n1").getBalance());
+      assertEquals(List.of("n1:15", "n2:20"), accounts.nativeQuery(
+          "SELECT id, balance FROM t_account WHERE balance < :max ORDER BY id", Map.of("max", 25L),
+          (rs, i) -> rs.getString("id") + ":" + rs.getLong("balance")));
     }
 
     @Test
@@ -277,6 +280,7 @@ class DataScopeIsolationTest {
       assertThrows(IllegalStateException.class, () -> notes.nativeQuery(sql, Map.of(), Note.class));
       DataScope.runAsTenant("ta", () -> {
         assertThrows(IllegalStateException.class, () -> notes.nativeQuery(sql, Map.of(), Note.class));
+        assertThrows(IllegalStateException.class, () -> notes.nativeQuery(sql, Map.of(), (rs, i) -> rs.getLong(1)));
         assertThrows(IllegalStateException.class,
             () -> notes.nativeUpdate("UPDATE t_note SET title = 'x'", Map.of()));
       });

@@ -65,7 +65,8 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   private final Map<String, String> quotedColumns = new java.util.concurrent.ConcurrentHashMap<>();
   /** 不随租户变化的表名（非租户 / 行级租户），表级与 schema 级租户为 null。 */
   private final String staticTable;
-  private final NamedParameterJdbcTemplate namedJdbc;
+  /** 原生 SQL 使用，首次调用时创建（构建期可能尚无 JdbcTemplate）。 */
+  private volatile NamedParameterJdbcTemplate namedJdbcTemplate;
 
   /**
    * @param entityClass 实体类
@@ -87,7 +88,6 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
     this.staticTable = level == cn.dinodev.spring.data.domain.TenantLevel.TABLE
         || level == cn.dinodev.spring.data.domain.TenantLevel.SCHEMA ? null
             : ctx.dialect().quoteIdentifier(meta.getTableName());
-    this.namedJdbc = new NamedParameterJdbcTemplate(ctx.jdbc());
   }
 
   // ==================== 元数据 ====================
@@ -349,7 +349,13 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   @Override
   public <R> List<R> nativeQuery(final String sql, final Map<String, ?> params, final Class<R> type) {
     final MapSqlParameterSource source = nativeParams(sql, params);
-    return namedJdbc.query(sql, source, ctx.rowMappers().forType(type));
+    return namedJdbc().query(sql, source, ctx.rowMappers().forType(type));
+  }
+
+  @Override
+  public <R> List<R> nativeQuery(final String sql, final Map<String, ?> params, final RowMapper<R> rowMapper) {
+    final MapSqlParameterSource source = nativeParams(sql, params);
+    return namedJdbc().query(sql, source, Objects.requireNonNull(rowMapper, "rowMapper"));
   }
 
   @Override
@@ -363,7 +369,16 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
 
   @Override
   public int nativeUpdate(final String sql, final Map<String, ?> params) {
-    return namedJdbc.update(sql, nativeParams(sql, params));
+    return namedJdbc().update(sql, nativeParams(sql, params));
+  }
+
+  private NamedParameterJdbcTemplate namedJdbc() {
+    NamedParameterJdbcTemplate named = namedJdbcTemplate;
+    if (named == null) {
+      named = new NamedParameterJdbcTemplate(ctx.jdbc());
+      namedJdbcTemplate = named;
+    }
+    return named;
   }
 
   private MapSqlParameterSource nativeParams(final String sql, final Map<String, ?> params) {

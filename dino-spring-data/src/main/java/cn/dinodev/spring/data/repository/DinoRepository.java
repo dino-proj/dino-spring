@@ -241,6 +241,17 @@ public interface DinoRepository<T, K> {
   <R> List<R> nativeQuery(String sql, Map<String, ?> params, Class<R> type);
 
   /**
+   * 执行原生查询，使用自定义的行映射，规则同 {@link #nativeQuery(String, Map, Class)}。
+   *
+   * @param <R> 结果类型
+   * @param sql 原生 SQL
+   * @param params 命名参数，可为空
+   * @param rowMapper 行映射
+   * @return 结果列表
+   */
+  <R> List<R> nativeQuery(String sql, Map<String, ?> params, org.springframework.jdbc.core.RowMapper<R> rowMapper);
+
+  /**
    * 执行原生查询并返回单个结果，规则同 {@link #nativeQuery(String, Map, Class)}。
    *
    * @param <R> 结果类型

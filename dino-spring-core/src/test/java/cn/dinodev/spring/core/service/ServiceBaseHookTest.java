@@ -1,0 +1,68 @@
+// Copyright 2024 dinosdev.cn.
+// SPDX-License-Identifier: Apache-2.0
+
+package cn.dinodev.spring.core.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import cn.dinodev.spring.core.service.impl.ServiceBase;
+import cn.dinodev.spring.data.domain.EntityBase;
+import cn.dinodev.spring.data.meta.EntityMeta;
+import cn.dinodev.spring.data.repository.DinoRepository;
+import jakarta.persistence.Table;
+
+@DisplayName("ServiceBase 扩展点")
+class ServiceBaseHookTest {
+
+  @Table(name = "t_hook")
+  public static class HookEntity extends EntityBase<Long> {
+    private static final long serialVersionUID = 1L;
+  }
+
+  static class HookService extends ServiceBase<HookEntity, Long> {
+    final List<String> calls = new ArrayList<>();
+    final DinoRepository<HookEntity, Long> repo;
+
+    @SuppressWarnings("unchecked")
+    HookService() {
+      repo = mock(DinoRepository.class);
+      when(repo.entityMeta()).thenReturn(EntityMeta.of(HookEntity.class));
+      when(repo.keyClass()).thenReturn(Long.class);
+      when(repo.insert(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Override
+    public DinoRepository<HookEntity, Long> repository() {
+      return repo;
+    }
+
+    @Override
+    protected void beforeSaveEntity(HookEntity entity) {
+      calls.add("save");
+    }
+
+    @Override
+    protected void beforeUpdateEntity(HookEntity entity) {
+      calls.add("update");
+    }
+  }
+
+  @Test
+  @DisplayName("save / saveBatch 逐个实体调用 beforeSaveEntity，updateById 调用 beforeUpdateEntity")
+  void hooksAreCalled() {
+    var service = new HookService();
+    service.save(new HookEntity());
+    service.saveBatch(List.of(new HookEntity(), new HookEntity()));
+    service.updateById(new HookEntity());
+    assertThat(service.calls).containsExactly("save", "save", "save", "update");
+  }
+}

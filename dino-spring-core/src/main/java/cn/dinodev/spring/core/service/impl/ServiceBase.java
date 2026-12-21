@@ -92,6 +92,7 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
       log.warn("null entity cannot be saved");
       return null;
     }
+    beforeSaveEntity(entity);
     return Service.super.save(entity);
   }
 
@@ -99,7 +100,10 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
   @Override
   public boolean saveBatch(@Nonnull Collection<T> entityList, int batchSize) {
     var saveCount = new AtomicInteger(0);
-    BatchUtils.executeBatch(entityList, batchSize, batch -> saveCount.addAndGet(saveChunk(batch)));
+    BatchUtils.executeBatch(entityList, batchSize, batch -> {
+      batch.forEach(this::beforeSaveEntity);
+      saveCount.addAndGet(saveChunk(batch));
+    });
     return saveCount.get() == entityList.size();
   }
 
@@ -131,6 +135,28 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
   @Transactional(rollbackFor = Exception.class)
   @Override
   public <S extends T> S updateById(S entity) {
+    beforeUpdateEntity(entity);
     return Service.super.updateById(entity);
+  }
+
+  /**
+   * {@link #save} / {@link #saveBatch} 写库之前的扩展点（新增与更新都会调用），用于补全业务字段。
+   * 审计字段（createAt/updateAt/createBy/updateBy）由仓库自动填充，无需在此处理。
+   *
+   * @param entity 实体
+   */
+  @SuppressWarnings("PMD.EmptyMethodInAbstractClassShouldBeAbstract") // 可选扩展点，子类按需覆盖
+  protected void beforeSaveEntity(T entity) {
+    // 扩展点，默认不处理
+  }
+
+  /**
+   * {@link #updateById} 写库之前的扩展点。
+   *
+   * @param entity 实体
+   */
+  @SuppressWarnings("PMD.EmptyMethodInAbstractClassShouldBeAbstract") // 可选扩展点，子类按需覆盖
+  protected void beforeUpdateEntity(T entity) {
+    // 扩展点，默认不处理
   }
 }

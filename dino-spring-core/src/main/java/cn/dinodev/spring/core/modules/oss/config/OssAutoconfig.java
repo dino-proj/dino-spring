@@ -11,12 +11,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.qcloud.cos.COSClient;
-
 import cn.dinodev.spring.core.modules.oss.impl.LocalOssService;
 import cn.dinodev.spring.core.modules.oss.impl.MinioOssService;
 import cn.dinodev.spring.core.modules.oss.impl.TencentOssService;
-import io.minio.MinioClient;
 
 /**
  *
@@ -28,22 +25,36 @@ import io.minio.MinioClient;
 public class OssAutoconfig {
 
   @Bean
-  @ConditionalOnClass(MinioClient.class)
-  MinioOssService minioOssService(OssModuleProperties ossProps) {
-    return new MinioOssService(ossProps.getMinio());
-  }
-
-  @Bean
   @ConditionalOnProperty(prefix = OssModuleProperties.PREFIX, name = "local")
   LocalOssService localOssService(OssModuleProperties ossProps) throws IOException {
     return new LocalOssService(ossProps.getLocal());
   }
 
-  @Bean
-  @ConditionalOnClass(COSClient.class)
-  @ConditionalOnProperty(prefix = OssModuleProperties.PREFIX, name = "tencent-cos")
-  TencentOssService tencentOssService(OssModuleProperties ossProps) {
-    return new TencentOssService(ossProps.getTencentCos());
+  /**
+   * MinIO 为可选依赖：按类名判断，避免类不存在时解析注解告警。
+   */
+  @Configuration(proxyBeanMethods = false)
+  @ConditionalOnClass(name = "io.minio.MinioClient")
+  static class MinioConfiguration {
+
+    @Bean
+    MinioOssService minioOssService(OssModuleProperties ossProps) {
+      return new MinioOssService(ossProps.getMinio());
+    }
+  }
+
+  /**
+   * 腾讯云 COS 为可选依赖：按类名判断，避免类不存在时解析注解告警。
+   */
+  @Configuration(proxyBeanMethods = false)
+  @ConditionalOnClass(name = "com.qcloud.cos.COSClient")
+  static class TencentCosConfiguration {
+
+    @Bean
+    @ConditionalOnProperty(prefix = OssModuleProperties.PREFIX, name = "tencent-cos")
+    TencentOssService tencentOssService(OssModuleProperties ossProps) {
+      return new TencentOssService(ossProps.getTencentCos());
+    }
   }
 
 }

@@ -17,6 +17,7 @@ import org.springframework.http.converter.BufferedImageHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverters;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.validation.Validator;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
@@ -50,6 +51,8 @@ import lombok.extern.slf4j.Slf4j;
 @Configuration
 @EnableWebMvc
 public class WebMvcConfig implements WebMvcConfigurer, ApplicationContextAware {
+
+  private static final String DEFAULT_VALIDATOR_BEAN = "defaultValidator";
 
   private ApplicationContext applicationContext;
 
@@ -175,6 +178,20 @@ public class WebMvcConfig implements WebMvcConfigurer, ApplicationContextAware {
       return HandlerInterceptor.super.preHandle(request, response, handler);
     }
 
+  }
+
+  /**
+   * MVC 参数校验使用 Spring Boot 的 {@code defaultValidator}。
+   * <p>{@code @EnableWebMvc} 会让 MVC 自建一个校验器，不经过 Boot 的消息插值与
+   * {@code ValidationConfigurationCustomizer}；这里与 Boot 保持一致。</p>
+   * @return Boot 的校验器，不存在时由 Spring MVC 使用默认校验器
+   */
+  @Override
+  public Validator getValidator() {
+    if (this.applicationContext.containsBean(DEFAULT_VALIDATOR_BEAN)) {
+      return this.applicationContext.getBean(DEFAULT_VALIDATOR_BEAN, Validator.class);
+    }
+    return null;
   }
 
   @Override

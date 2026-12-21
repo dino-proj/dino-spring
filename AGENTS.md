@@ -89,6 +89,8 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 上下文（租户/用户/作用域）是普通 `ThreadLocal`，**不继承**到新线程；异步统一经 `TaskDecorator`（`ContextPropagation::wrap`）或手动 `DataScope.wrap(...)`。新增线程本地状态时在 `ContextPropagation` 注册 Propagator。
 - 支持 `spring.threads.virtual.enabled=true`（JDK 25 已无 `synchronized` pinning）；并发上限由 Hikari 连接池决定。框架代码不要用方法级 `synchronized` 保护 IO，不要自建线程池绕过 `TaskDecorator`。
 - 空值注解用 JSpecify（`org.jspecify.annotations`），不要用已废弃的 `org.springframework.lang.*`。
+- 框架默认配置放在 `DinoDefaultPropertiesEnvironmentPostProcessor`（优先级最低，应用可覆盖），不要写进下游项目的 yml。
+- MVC 参数校验复用 Boot 的 `defaultValidator`（`WebMvcConfig.getValidator`），校验定制用 `ValidationConfigurationCustomizer`；可选依赖的条件注解用 `@ConditionalOnClass(name = "...")`，不要引用类字面量。
 
 ## 6. 认证
 

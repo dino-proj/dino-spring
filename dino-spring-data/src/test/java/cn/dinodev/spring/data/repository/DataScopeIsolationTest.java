@@ -242,6 +242,52 @@ class DataScopeIsolationTest {
   }
 
   @Nested
+  @DisplayName("原生 SQL")
+  class NativeSql {
+
+    private void account(final String id, final long balance) {
+      final Account account = new Account();
+      account.setId(id);
+      account.setBalance(balance);
+      accounts.insert(account);
+    }
+
+    @Test
+    @DisplayName("非租户实体：命名参数、集合展开、实体与单列映射、单值多于一条报错")
+    void nonTenantEntity() {
+      account("n1", 10L);
+      account("n2", 20L);
+      account("n3", 30L);
+      final String byIds = "SELECT * FROM t_account WHERE id IN (:ids) AND balance >= :min ORDER BY id";
+      assertEquals(List.of("n2", "n3"), accounts.nativeQuery(byIds, Map.of("ids", List.of("n1", "n2", "n3"), "min", 15L),
+          Account.class).stream().map(Account::getId).toList());
+      assertEquals(Long.valueOf(60L),
+          accounts.nativeQueryOne("SELECT SUM(balance) FROM t_account", null, Long.class).orElseThrow());
+      assertThrows(org.springframework.dao.IncorrectResultSizeDataAccessException.class,
+          () -> accounts.nativeQueryOne("SELECT id FROM t_account", Map.of(), String.class));
+      assertEquals(1, accounts.nativeUpdate("UPDATE t_account SET balance = balance + :delta WHERE id = :id",
+          Map.of("delta", 5L, "id", "n1")));
+      assertEquals(15L, accounts.getById("n1").getBalance());
+    }
+
+    @Test
+    @DisplayName("租户实体：只能在系统作用域执行，租户上下文中也不行")
+    void tenantEntityRequiresSystemScope() {
+      final String sql = "SELECT * FROM t_note";
+      assertThrows(IllegalStateException.class, () -> notes.nativeQuery(sql, Map.of(), Note.class));
+      DataScope.runAsTenant("ta", () -> {
+        assertThrows(IllegalStateException.class, () -> notes.nativeQuery(sql, Map.of(), Note.class));
+        assertThrows(IllegalStateException.class,
+            () -> notes.nativeUpdate("UPDATE t_note SET title = 'x'", Map.of()));
+      });
+      assertEquals(2, DataScope.runAsSystem("test: native cross tenant",
+          () -> notes.nativeQuery(sql, Map.of(), Note.class)).size());
+      DataScope.runAsTenant("ta", () -> assertThrows(IllegalStateException.class,
+          () -> ledgers.nativeQuery("SELECT 1", Map.of(), Long.class)));
+    }
+  }
+
+  @Nested
   @DisplayName("映射与仓库")
   class Mapping {
 

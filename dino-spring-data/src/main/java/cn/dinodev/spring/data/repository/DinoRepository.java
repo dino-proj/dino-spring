@@ -222,6 +222,46 @@ public interface DinoRepository<T, K> {
    */
   int execute(SqlBuilder sql);
 
+  // ==================== 原生 SQL（受限） ====================
+
+  /**
+   * 执行原生查询，仅用于构建器难以表达的 SQL（CTE、DISTINCT ON、LATERAL、jsonb 运算等）。
+   * <ul>
+   *   <li>参数一律使用命名占位符 {@code :name} 绑定，集合参数自动展开（{@code IN (:ids)}）；</li>
+   *   <li>不追加逻辑删除条件，SQL 自行负责（如 {@code status = 'ok'}）；</li>
+   *   <li>租户实体（行级 / 表级 / schema 级）只能在 {@code DataScope.runAsSystem(...)} 中执行，否则抛异常。</li>
+   * </ul>
+   *
+   * @param <R> 结果类型：实体、接口 / DTO 投影或单列简单类型
+   * @param sql 原生 SQL
+   * @param params 命名参数，可为空
+   * @param type 结果类型
+   * @return 结果列表
+   */
+  <R> List<R> nativeQuery(String sql, Map<String, ?> params, Class<R> type);
+
+  /**
+   * 执行原生查询并返回单个结果，规则同 {@link #nativeQuery(String, Map, Class)}。
+   *
+   * @param <R> 结果类型
+   * @param sql 原生 SQL
+   * @param params 命名参数，可为空
+   * @param type 结果类型
+   * @return 结果；没有记录时为空
+   * @throws org.springframework.dao.IncorrectResultSizeDataAccessException 多于一条记录
+   */
+  <R> Optional<R> nativeQueryOne(String sql, Map<String, ?> params, Class<R> type);
+
+  /**
+   * 执行原生 INSERT / UPDATE / DELETE，规则同 {@link #nativeQuery(String, Map, Class)}。
+   * 不会自动填充审计字段。
+   *
+   * @param sql 原生 SQL
+   * @param params 命名参数，可为空
+   * @return 影响行数
+   */
+  int nativeUpdate(String sql, Map<String, ?> params);
+
   // ==================== 实体操作 ====================
 
   /**

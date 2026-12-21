@@ -15,8 +15,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.JdbcUtils;
 
@@ -62,6 +65,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   private final Map<String, String> quotedColumns = new java.util.concurrent.ConcurrentHashMap<>();
   /** 不随租户变化的表名（非租户 / 行级租户），表级与 schema 级租户为 null。 */
   private final String staticTable;
+  private final NamedParameterJdbcTemplate namedJdbc;
 
   /**
    * @param entityClass 实体类
@@ -83,6 +87,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
     this.staticTable = level == cn.dinodev.spring.data.domain.TenantLevel.TABLE
         || level == cn.dinodev.spring.data.domain.TenantLevel.SCHEMA ? null
             : ctx.dialect().quoteIdentifier(meta.getTableName());
+    this.namedJdbc = new NamedParameterJdbcTemplate(ctx.jdbc());
   }
 
   // ==================== 元数据 ====================
@@ -337,6 +342,50 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   public int execute(final SqlBuilder sql) {
     final SqlFragment fragment = build(sql);
     return ctx.jdbc().update(fragment.sql(), params(fragment));
+  }
+
+  // ==================== 原生 SQL（受限） ====================
+
+  @Override
+  public <R> List<R> nativeQuery(final String sql, final Map<String, ?> params, final Class<R> type) {
+    final MapSqlParameterSource source = nativeParams(sql, params);
+    return namedJdbc.query(sql, source, ctx.rowMappers().forType(type));
+  }
+
+  @Override
+  public <R> Optional<R> nativeQueryOne(final String sql, final Map<String, ?> params, final Class<R> type) {
+    final List<R> list = nativeQuery(sql, params, type);
+    if (list.size() > 1) {
+      throw new IncorrectResultSizeDataAccessException(1, list.size());
+    }
+    return list.isEmpty() ? Optional.empty() : Optional.ofNullable(list.get(0));
+  }
+
+  @Override
+  public int nativeUpdate(final String sql, final Map<String, ?> params) {
+    return namedJdbc.update(sql, nativeParams(sql, params));
+  }
+
+  private MapSqlParameterSource nativeParams(final String sql, final Map<String, ?> params) {
+    if (meta.getTenantLevel() != cn.dinodev.spring.data.domain.TenantLevel.NOT && !DataScope.isSystem()) {
+      throw new IllegalStateException("Native SQL on tenant entity " + entityType.getName()
+          + " bypasses tenant isolation; run it inside DataScope.runAsSystem(...)");
+    }
+    if (log.isDebugEnabled()) {
+      log.debug("NATIVE SQL: {}\nPARAMS: {}", sql, params);
+    }
+    final MapSqlParameterSource source = new MapSqlParameterSource();
+    if (params != null) {
+      params.forEach((name, value) -> source.addValue(name, nativeValue(value)));
+    }
+    return source;
+  }
+
+  private Object nativeValue(final Object value) {
+    if (value instanceof Collection<?> values) {
+      return values.stream().map(ctx.codec()::toDbParameter).toList();
+    }
+    return ctx.codec().toDbParameter(value);
   }
 
   // ==================== 实体操作 ====================

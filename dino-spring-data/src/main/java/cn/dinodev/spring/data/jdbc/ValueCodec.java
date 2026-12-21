@@ -172,9 +172,10 @@ public class ValueCodec {
       return null;
     }
     final Class<?> boxed = org.springframework.util.ClassUtils.resolvePrimitiveIfNecessary(target);
-    // date / time 列的 java.sql.Date / Time 不支持 toInstant()，目标为 java.util.Date 时转为普通 Date
+    // date / time 列的 java.sql.Date / Time 不支持 toInstant()；目标为 java.util.Date 时统一为 Timestamp，
+    // 与 Spring JdbcUtils（getTimestamp）及 timestamp 列的结果一致
     if (boxed == java.util.Date.class && (raw instanceof java.sql.Date || raw instanceof java.sql.Time)) {
-      return (R) new java.util.Date(((java.util.Date) raw).getTime());
+      return (R) new java.sql.Timestamp(((java.util.Date) raw).getTime());
     }
     if (boxed.isInstance(raw)) {
       return (R) raw;

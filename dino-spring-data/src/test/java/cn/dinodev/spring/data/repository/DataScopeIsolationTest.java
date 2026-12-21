@@ -287,11 +287,11 @@ class DataScopeIsolationTest {
     }
 
     @Test
-    @DisplayName("date 列映射到 java.util.Date 时返回普通 Date（java.sql.Date 不支持 toInstant）")
+    @DisplayName("date 列映射到 java.util.Date 时返回 Timestamp（java.sql.Date 不支持 toInstant）")
     void dateColumnAsUtilDate() {
       final java.util.Date day = accounts.nativeQueryOne("SELECT CAST('2026-03-03' AS DATE)", null,
           java.util.Date.class).orElseThrow();
-      assertEquals(java.util.Date.class, day.getClass());
+      assertEquals(java.sql.Timestamp.class, day.getClass());
       assertEquals(java.time.LocalDate.of(2026, 3, 3),
           day.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate());
     }

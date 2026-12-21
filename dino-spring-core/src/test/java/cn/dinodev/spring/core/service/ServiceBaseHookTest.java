@@ -4,6 +4,7 @@
 package cn.dinodev.spring.core.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -38,6 +39,7 @@ class ServiceBaseHookTest {
       when(repo.entityMeta()).thenReturn(EntityMeta.of(HookEntity.class));
       when(repo.keyClass()).thenReturn(Long.class);
       when(repo.insert(any())).thenAnswer(inv -> inv.getArgument(0));
+      when(repo.update(any())).thenReturn(true);
     }
 
     @Override
@@ -64,5 +66,17 @@ class ServiceBaseHookTest {
     service.saveBatch(List.of(new HookEntity(), new HookEntity()));
     service.updateById(new HookEntity());
     assertThat(service.calls).containsExactly("save", "save", "save", "update");
+  }
+
+  @Test
+  @DisplayName("updateById 没有匹配的记录时抛 IncorrectUpdateSemanticsDataAccessException")
+  void updateByIdMissingRowThrows() {
+    var service = new HookService();
+    when(service.repo.update(any())).thenReturn(false);
+    var entity = new HookEntity();
+    entity.setId(7L);
+    assertThatThrownBy(() -> service.updateById(entity))
+        .isInstanceOf(org.springframework.dao.IncorrectUpdateSemanticsDataAccessException.class)
+        .hasMessageContaining("id=7");
   }
 }

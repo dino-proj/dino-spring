@@ -38,7 +38,7 @@ cd dino-spring-core    && mvn -B -o install        # 含仓库/实体冒烟测�
 - 仓库是接口：`interface XxxRepository extends DinoRepository<XxxEntity, K>`；带泛型的中间接口加 `@NoRepositoryBean`。
 - 简单查询可声明为**派生查询**（Spring Data 风格，见 `repository/query/DerivedQuery`）：`find/get/query/read/search/count/exists/deleteBy…`，`And/Or`、`Is/Not/LessThan/GreaterThan/Between/In/NotIn/IsNull/Like/StartingWith/Containing/True/False`、`OrderBy…Asc|Desc`、`First/Top N`、`Distinct`，参数可带 `PageRequest`/`Sort`/`Class<R>`。返回实体查全部列，返回接口/DTO 只查对应列，`Class<R>` 动态投影。方法名、参数、返回类型不合法时启动即报错。
 - 派生查询的 LIKE 类条件遇 null/空白抛异常（不忽略）；`deleteBy` 遵循逻辑删除；单值返回多于一条抛 `IncorrectResultSizeDataAccessException`。
-- 复杂查询写成 **default 方法**；**不支持 `@Query`** 原生 SQL（会绕过作用域）。
+- 复杂查询写成 **default 方法**；**不支持 `@Query`**。构建器难以表达的 SQL（CTE、LATERAL、jsonb 运算等）用受限的 `nativeQuery/nativeQueryOne/nativeUpdate(sql, Map params, ...)`：命名参数、集合自动展开、`SqlParameterValue` 原样绑定（如带类型的 null），不追加逻辑删除条件，租户实体只能在 `DataScope.runAsSystem` 中执行。
 - 唯一执行路径：`select()/select(alias)/selectFrom(Entity.class, alias)/update()/insert()/hardDelete()` 返回**已施加作用域**的构建器 → `list/findOne/queryList/queryOne/page/count/exists/execute` 执行。
 - 自行 `XxxSqlBuilder.create(...)` 的构建器只能在 `DataScope.runAsSystem(...)` 中执行。
 - 用 `column("propertyOrColumn")` 获取带引号的列名，未知名称直接抛异常。
@@ -67,6 +67,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 列名不要手写引号或 `[...]`，由方言统一加引号。
 - 审计字段（`createAt/updateAt/createBy/updateBy`）与租户由仓库在 `insert/update` 时自动填充。
 - `Versioned` 实体：`update(entity)` 冲突抛 `OptimisticLockingFailureException`；`updateByIdWithVersion` 返回 false。
+- `Service.updateById` 没有匹配的记录时抛 `IncorrectUpdateSemanticsDataAccessException`（与原 Spring Data 一致）；`save` 为 upsert（不存在则插入）。
 
 ### SQL 构建（dino-sql-builder 4.0）
 - 列名/表名/别名参数按标识符校验，任意表达式只能用 `xxxRaw`（`whereRaw`、`columnRaw/columnRawAs`、`leftJoinRaw`、`groupByRaw`、`havingRaw`、`orderByRaw`、`setRaw(col, expr, params)`）。Raw 方法只能传可信字符串，值一律用 `?` 绑定。

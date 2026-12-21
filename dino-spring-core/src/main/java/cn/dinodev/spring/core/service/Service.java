@@ -155,13 +155,18 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
 
 
   /**
-   * 根据 ID 选择修改
+   * 根据 ID 修改。
    *
    * @param entity 实体对象
    * @return 保存的实体对象
+   * @throws org.springframework.dao.IncorrectUpdateSemanticsDataAccessException 没有匹配的记录（不存在或已被作用域过滤）
    */
   default <S extends T> S updateById(S entity) {
-    repository().update(entity);
+    if (!repository().update(entity)) {
+      throw new org.springframework.dao.IncorrectUpdateSemanticsDataAccessException(
+          "No row updated for " + entity.getClass().getSimpleName() + " id="
+              + repository().entityMeta().requireIdColumn().get(entity));
+    }
     return entity;
   }
 

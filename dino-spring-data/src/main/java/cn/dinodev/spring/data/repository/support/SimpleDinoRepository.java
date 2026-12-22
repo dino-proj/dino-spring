@@ -568,6 +568,9 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   private void prepareInsert(final T entity) {
     if (meta.isUuidGenerated()) {
       assignUuid(entity);
+    } else if (meta.isIdGenerated() && "".equals(meta.getIdColumn().get(entity))) {
+      // 数据库生成的主键：空字符串视为未指定，省略该列以使用数据库默认值
+      meta.getIdColumn().set(entity, null);
     }
     if (entity instanceof EntityBase<?> base) {
       final Date now = new Date();

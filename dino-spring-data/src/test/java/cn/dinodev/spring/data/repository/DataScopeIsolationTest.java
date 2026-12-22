@@ -334,13 +334,32 @@ class DataScopeIsolationTest {
     }
 
     @Test
+    @DisplayName("@GeneratedValue(IDENTITY) 的 String 主键由数据库生成并回写；空字符串视为未指定")
+    void databaseGeneratedStringId() {
+      final var tags = RepositoryProxies.create(cn.dinodev.spring.data.fixture.Repositories.TagRepository.class, ctx);
+      final var single = new cn.dinodev.spring.data.fixture.Tag();
+      single.setName("a");
+      tags.insert(single);
+      assertEquals(36, single.getId().length());
+      final var empty = new cn.dinodev.spring.data.fixture.Tag();
+      empty.setId("");
+      empty.setName("b");
+      final var batch = new cn.dinodev.spring.data.fixture.Tag();
+      batch.setName("c");
+      tags.insertAll(List.of(empty, batch));
+      assertEquals(36, empty.getId().length());
+      assertEquals(36, batch.getId().length());
+      assertEquals("b", tags.getById(empty.getId()).getName());
+    }
+
+    @Test
     @DisplayName("@GeneratedValue 的 String 主键：为空时插入生成 UUID，已指定的保留")
     void uuidIdGeneratedOnInsert() {
       final Account generated = new Account();
       generated.setBalance(1L);
       accounts.insert(generated);
       assertEquals(36, generated.getId().length());
-      assertEquals(generated.getId(), java.util.UUID.fromString(generated.getId()).toString());
+      assertEquals(7, java.util.UUID.fromString(generated.getId()).version());
       assertNotNull(accounts.getById(generated.getId()));
       final Account empty = new Account();
       empty.setId("");

@@ -88,11 +88,11 @@ public class DinoDataJdbcConfiguration {
   }
 
   /**
-   * @return 应用侧主键生成（默认随机 UUID），可注册同类型 Bean 替换
+   * @return 应用侧主键生成（默认 UUIDv7），可注册同类型 Bean 替换
    */
   @Bean
   @ConditionalOnMissingBean
   IdGenerator dinoIdGenerator() {
-    return IdGenerator.randomUuid();
+    return IdGenerator.uuidV7();
   }
 }

@@ -74,7 +74,7 @@ java spring项目maven pom.xml配置如下：
 ### 4.2.1.2（相对 4.2.1.1，含不兼容变更）
 
 - **保存语义**：`save` / `saveBatch` 主键为空时插入、否则只更新，没有匹配记录时抛 `IncorrectUpdateSemanticsDataAccessException`；原来的 upsert 行为改用 `saveOrUpdate` / `saveOrUpdateBatch`。`updateById` / `updateBatchById` 同样在没有匹配记录时抛异常。
-- **主键生成**：`@GeneratedValue` 的 String / UUID 主键在插入时为空会自动生成 UUID（`IdGenerator` Bean，可替换）。
+- **主键生成**：`@GeneratedValue` 的 String / UUID 主键在插入时为空（null 或空字符串）会自动生成 UUIDv7（时间有序，`IdGenerator` Bean，可替换，`IdGenerator.randomUuid()` 可恢复 v4）；声明 `@GeneratedValue(strategy = IDENTITY)` 则由数据库 DEFAULT 生成并回写。
 - **原生 SQL**：新增 `@NativeQuery` 注解方法；`nativeQuery` 等入口在 SQL 引用了任何租户表时要求 `DataScope.runAsSystem`；新增 `NativeParams`。
 - **查询**：新增 `getOne(sql)` / `getOne(sql, Class)`（可空）；`findOne` / `queryOne` 只从数据库读取一行。
 - **HTTP**：移除 `RestTemplate` Bean，改用 Spring Boot 的 `RestClient.Builder`。

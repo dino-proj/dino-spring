@@ -82,6 +82,7 @@ public final class EntityMeta {
   private final Map<String, ColumnMeta> byColumn;
   private final ColumnMeta idColumn;
   private final boolean uuidGenerated;
+  private final boolean idGenerated;
 
   private EntityMeta(final Class<?> domainClass) {
     this.domainClass = domainClass;
@@ -111,6 +112,7 @@ public final class EntityMeta {
     this.byColumn = Collections.unmodifiableMap(cols);
     this.idColumn = id;
     this.uuidGenerated = id != null && isUuidGenerated(domainClass, id);
+    this.idGenerated = id != null && generatedValue(domainClass, id) != null;
     if (tenantLevel == TenantLevel.ROW && !cols.containsKey(TENANT_COLUMN)) {
       throw new IllegalStateException(domainClass.getName() + " is a TenantRowEntity without column " + TENANT_COLUMN);
     }
@@ -266,9 +268,22 @@ public final class EntityMeta {
     return uuidGenerated;
   }
 
-  private static boolean isUuidGenerated(final Class<?> cls, final ColumnMeta id) {
+  /**
+   * 主键是否由框架或数据库生成（标注了 {@code @GeneratedValue}）；数据库生成时插入省略主键列并经 RETURNING 取回。
+   *
+   * @return 是否生成主键
+   */
+  public boolean isIdGenerated() {
+    return idGenerated;
+  }
+
+  private static GeneratedValue generatedValue(final Class<?> cls, final ColumnMeta id) {
     final Field field = org.springframework.util.ReflectionUtils.findField(cls, id.property());
-    final GeneratedValue generated = field == null ? null : field.getAnnotation(GeneratedValue.class);
+    return field == null ? null : field.getAnnotation(GeneratedValue.class);
+  }
+
+  private static boolean isUuidGenerated(final Class<?> cls, final ColumnMeta id) {
+    final GeneratedValue generated = generatedValue(cls, id);
     if (generated == null) {
       return false;
     }

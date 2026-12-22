@@ -275,6 +275,12 @@ public final class Repositories {
   }
 
   /**
+   * Tag 仓库（数据库生成字符串主键）。
+   */
+  public interface TagRepository extends DinoRepository<Tag, String> {
+  }
+
+  /**
    * Ledger 仓库。
    */
   public interface LedgerRepository extends DinoRepository<Ledger, Long> {

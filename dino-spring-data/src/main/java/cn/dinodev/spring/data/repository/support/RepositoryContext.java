@@ -39,7 +39,7 @@ public record RepositoryContext(JdbcTemplate jdbc, Dialect dialect, ValueCodec c
    */
   public RepositoryContext(final JdbcTemplate jdbc, final Dialect dialect, final ValueCodec codec,
       final TenantNaming tenantNaming) {
-    this(jdbc, dialect, codec, tenantNaming, IdGenerator.randomUuid());
+    this(jdbc, dialect, codec, tenantNaming, IdGenerator.uuidV7());
   }
 
   /**

@@ -22,14 +22,12 @@
     <java.version>25</java.version>
 
     <dino-spring.version>4.2.1.1</dino-spring.version>
-    <spring-boot-dependencies.version>4.2.1</spring-boot-dependencies.version>
 
     <!-- plugin -->
     <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
     <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
     <pmd.version>7.30.0</pmd.version>
     <mapstruct.version>1.6.3</mapstruct.version>
-    <lombok.version>1.18.48</lombok.version>
 
     <!--
       以下为 Spring Boot 未管理的依赖版本。
@@ -39,28 +37,31 @@
     <!-- common tools -->
     <commons-collections4.version>4.6.0</commons-collections4.version>
     <easyexcel.version>4.0.3</easyexcel.version>
-    <openhtml.version>1.0.10</openhtml.version>
+    <openhtml.version>1.3.2</openhtml.version>
 
     <!-- data persistent -->
     <druid.version>1.2.28</druid.version>
-    <redisson.version>3.52.0</redisson.version>
+    <redisson.version>4.9.0</redisson.version>
 
     <!-- io -->
+    <!-- Boot 4 不再管理 okhttp；多个云厂商 SDK 依赖它，统一为 4.x，避免被传递依赖降到 3.x -->
+    <okhttp.version>4.12.1</okhttp.version>
+    <!-- minio-java 9.x 创建桶时总是发送 LocationConstraint=us-east-1，AWS S3 / RustFS 等兼容实现会拒绝，暂留 8.x -->
     <minio.version>8.5.17</minio.version>
     <qcloud-cos.version>5.6.283</qcloud-cos.version>
 
     <!-- multimedia -->
     <metadata-extractor.version>2.22.0</metadata-extractor.version>
     <thumbnailator.version>0.4.21</thumbnailator.version>
-    <jave.version>3.6.0</jave.version>
+    <jave.version>4.2.0</jave.version>
     <image4j.version>0.7</image4j.version>
 
     <!-- crypto -->
     <bcrypt.version>1.87</bcrypt.version>
 
     <!-- cloud service sdk -->
-    <ali-cloud-sms.version>4.6.0</ali-cloud-sms.version>
-    <tencent-cloud-sms.version>3.1.1451</tencent-cloud-sms.version>
+    <ali-cloud-sms.version>5.1.0</ali-cloud-sms.version>
+    <tencent-cloud-sms.version>3.2.72</tencent-cloud-sms.version>
 
     <!-- open api-->
     <springdoc.version>3.3.0</springdoc.version>
@@ -86,22 +87,22 @@
 
       <!-- tools-pdf -->
       <dependency>
-        <groupId>com.openhtmltopdf</groupId>
+        <groupId>io.github.openhtmltopdf</groupId>
         <artifactId>openhtmltopdf-pdfbox</artifactId>
         <version>${openhtml.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.openhtmltopdf</groupId>
+        <groupId>io.github.openhtmltopdf</groupId>
         <artifactId>openhtmltopdf-svg-support</artifactId>
         <version>${openhtml.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.openhtmltopdf</groupId>
+        <groupId>io.github.openhtmltopdf</groupId>
         <artifactId>openhtmltopdf-mathml-support</artifactId>
         <version>${openhtml.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.openhtmltopdf</groupId>
+        <groupId>io.github.openhtmltopdf</groupId>
         <artifactId>openhtmltopdf-latex-support</artifactId>
         <version>${openhtml.version}</version>
       </dependency>
@@ -142,6 +143,16 @@
         <artifactId>jave-nativebin-osx64</artifactId>
         <version>${jave.version}</version>
       </dependency>
+      <dependency>
+        <groupId>ws.schild</groupId>
+        <artifactId>jave-nativebin-osxm1</artifactId>
+        <version>${jave.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ws.schild</groupId>
+        <artifactId>jave-nativebin-linux-arm64</artifactId>
+        <version>${jave.version}</version>
+      </dependency>
 
       <!-- database-pool -->
       <dependency>
@@ -151,7 +162,7 @@
       </dependency>
       <dependency>
         <groupId>com.alibaba</groupId>
-        <artifactId>druid-spring-boot-starter</artifactId>
+        <artifactId>druid-spring-boot-4-starter</artifactId>
         <version>${druid.version}</version>
       </dependency>
 
@@ -179,6 +190,13 @@
         <groupId>org.mapstruct</groupId>
         <artifactId>mapstruct</artifactId>
         <version>${mapstruct.version}</version>
+      </dependency>
+
+      <!-- http-okhttp -->
+      <dependency>
+        <groupId>com.squareup.okhttp3</groupId>
+        <artifactId>okhttp</artifactId>
+        <version>${okhttp.version}</version>
       </dependency>
 
       <!-- filesystem-minio -->
@@ -447,17 +465,17 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
+          <!-- 处理器版本取自依赖管理（lombok、configuration-processor 由 Spring Boot 管理） -->
+          <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
           <annotationProcessorPaths>
             <path>
               <groupId>org.projectlombok</groupId>
               <artifactId>lombok</artifactId>
-              <version>${lombok.version}</version>
             </path>
             <!-- Spring Configuration Meta -->
             <path>
               <groupId>org.springframework.boot</groupId>
               <artifactId>spring-boot-configuration-processor</artifactId>
-              <version>${spring-boot-dependencies.version}</version>
             </path>
             <!-- Mapstruct 支持-->
             <path>
@@ -614,7 +632,6 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-javadoc-plugin</artifactId>
-            <version>3.12.0</version>
             <configuration>
               <additionalJOptions>-Xdoclint:none</additionalJOptions>
             </configuration>

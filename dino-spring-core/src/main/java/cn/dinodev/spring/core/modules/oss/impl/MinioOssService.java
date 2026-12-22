@@ -246,7 +246,7 @@ public class MinioOssService implements OssService {
       throws IOException {
     try {
       minioClient.copyObject(CopyObjectArgs.builder().bucket(destBucket).object(destObjectName)
-          .source(CopySource.builder().bucket(srcBucket).object(srcBucket).build()).build());
+          .source(CopySource.builder().bucket(srcBucket).object(srcObjectName).build()).build());
     } catch (InvalidKeyException | ErrorResponseException | InsufficientDataException | InternalException
         | InvalidResponseException | NoSuchAlgorithmException | ServerException | XmlParserException
         | IllegalArgumentException | IOException e) {

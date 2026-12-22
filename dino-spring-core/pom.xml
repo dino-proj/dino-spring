@@ -140,25 +140,25 @@
 
     <!-- tool-htmltopdf -->
     <dependency>
-      <groupId>com.openhtmltopdf</groupId>
+      <groupId>io.github.openhtmltopdf</groupId>
       <artifactId>openhtmltopdf-pdfbox</artifactId>
       <scope>provided</scope>
     </dependency>
     <dependency>
       <!-- Optional, leave out if you do not need SVG support. -->
-      <groupId>com.openhtmltopdf</groupId>
+      <groupId>io.github.openhtmltopdf</groupId>
       <artifactId>openhtmltopdf-svg-support</artifactId>
       <scope>provided</scope>
     </dependency>
     <dependency>
       <!-- Optional, leave out if you do not need MathML support. -->
-      <groupId>com.openhtmltopdf</groupId>
+      <groupId>io.github.openhtmltopdf</groupId>
       <artifactId>openhtmltopdf-mathml-support</artifactId>
       <scope>provided</scope>
     </dependency>
     <dependency>
       <!-- Latex support plugin - also pulls in MathML support plugin. -->
-      <groupId>com.openhtmltopdf</groupId>
+      <groupId>io.github.openhtmltopdf</groupId>
       <artifactId>openhtmltopdf-latex-support</artifactId>
       <scope>provided</scope>
     </dependency>
@@ -235,6 +235,24 @@
         <dependency>
           <groupId>ws.schild</groupId>
           <artifactId>jave-nativebin-osx64</artifactId>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>os-osx-arm64</id>
+      <dependencies>
+        <dependency>
+          <groupId>ws.schild</groupId>
+          <artifactId>jave-nativebin-osxm1</artifactId>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>os-linux-arm64</id>
+      <dependencies>
+        <dependency>
+          <groupId>ws.schild</groupId>
+          <artifactId>jave-nativebin-linux-arm64</artifactId>
         </dependency>
       </dependencies>
     </profile>

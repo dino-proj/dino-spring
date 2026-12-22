@@ -81,7 +81,9 @@ public class AliSmsService extends SmsServiceBase {
       // 获取响应对象
       var sendSmsResponse = client.sendSms(smsRequest);
 
-      if (sendSmsResponse.getStatusCode() != 0) {
+      // statusCode 为 HTTP 状态码；业务成功以响应体 code 为 "OK" 为准
+      var body = sendSmsResponse.getBody();
+      if (sendSmsResponse.getStatusCode() != 200 || body == null || !"OK".equals(body.getCode())) {
         log.error("短信发送失败: {}", sendSmsResponse);
         failedMobiles.addAll(mobiles);
       }

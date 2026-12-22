@@ -5,6 +5,7 @@ package cn.dinodev.spring.core.pdf;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.UUID;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.pdfbox.io.MemoryUsageSetting;
@@ -92,16 +93,9 @@ public class HtmlToPdfMessageConverter extends AbstractHttpMessageConverter<PdfF
 
     builder.withHtmlContent(model.getHtml(), model.getWorkDir());
 
-    // PDDocument will be closed by PdfRendererBuilder.run()
-    try (var pdDocument = new PDDocument(MemoryUsageSetting.setupMixed(1024 * 1024L))) {
+    try (var pdDocument = new PDDocument(MemoryUsageSetting.setupMixed(1024 * 1024L).streamCache)) {
       pdDocument.setAllSecurityToBeRemoved(false);
-
-      // Configure security settings
       configureDocumentSecurity(model, pdDocument);
-
-      // Set document metadata
-      pdDocument.getDocumentInformation().setCreator(model.getCreator());
-
       builder.usePDDocument(pdDocument);
 
       // 添加自定义的uri解析器
@@ -109,8 +103,13 @@ public class HtmlToPdfMessageConverter extends AbstractHttpMessageConverter<PdfF
         builder.useUriResolver(new UriResolverWrraper(model.getUriResolver()));
       }
 
-      builder.toStream(outputStream);
-      builder.run();
+      // 渲染器会整体替换文档信息（取自 HTML meta），因此渲染之后再设置 creator，最后统一保存
+      try (var renderer = builder.buildPdfRenderer()) {
+        renderer.layout();
+        renderer.createPDFWithoutClosing();
+      }
+      pdDocument.getDocumentInformation().setCreator(model.getCreator());
+      pdDocument.save(outputStream);
     }
 
   }
@@ -125,7 +124,9 @@ public class HtmlToPdfMessageConverter extends AbstractHttpMessageConverter<PdfF
         ap.setCanAssembleDocument(false);
         ap.setCanExtractForAccessibility(false);
       }
-      pdDocument.protect(new StandardProtectionPolicy(null, model.getUserPassword(), ap));
+      // owner 密码为空时 PDFBox 会用 user 密码作为 owner 密码，打开即拥有全部权限，因此使用随机 owner 密码
+      pdDocument.protect(new StandardProtectionPolicy(UUID.randomUUID().toString(),
+          StringUtils.defaultString(model.getUserPassword()), ap));
     }
   }
 

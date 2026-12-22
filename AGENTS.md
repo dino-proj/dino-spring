@@ -4,7 +4,7 @@ Guide for AI agents and contributors working in this repository. Talk to the mai
 
 ## 1. 项目概览
 
-多租户 Spring Boot 框架（Java 25，Spring Boot 4.2.x / Spring Framework 7.1，Jackson 3），数据层基于 [dino-sql-builder](../dino-sql-builder)（4.0）+ Spring JDBC，**不依赖 Spring Data**（Redis 除外）。
+多租户 Spring Boot 框架（Java 25，Spring Boot 4.2.x / Spring Framework 7.1，Jackson 3），数据层基于 [dino-sql-builder](../dino-sql-builder)（4.1）+ Spring JDBC，**不依赖 Spring Data**（Redis 除外）。
 
 | 模块 | 职责 |
 |---|---|
@@ -69,8 +69,9 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - `Versioned` 实体：`update(entity)` 冲突抛 `OptimisticLockingFailureException`；`updateByIdWithVersion` 返回 false。
 - `Service.updateById` 没有匹配的记录时抛 `IncorrectUpdateSemanticsDataAccessException`（与原 Spring Data 一致）；`save` 为 upsert（不存在则插入）。
 
-### SQL 构建（dino-sql-builder 4.0）
+### SQL 构建（dino-sql-builder 4.1）
 - 列名/表名/别名参数按标识符校验，任意表达式只能用 `xxxRaw`（`whereRaw`、`columnRaw/columnRawAs`、`leftJoinRaw`、`groupByRaw`、`havingRaw`、`orderByRaw`、`setRaw(col, expr, params)`）。Raw 方法只能传可信字符串，值一律用 `?` 绑定。
+- JSON 写入用 `setJsonb(col, json)` / `update().jsonb(col, ops -> ops.setPath(...))`，JSON 查询条件用 `jsonContains` / `jsonContainsAny(IfNotEmpty)`，不要手写 `?::jsonb`、`@>`。
 - 链式条件一律 AND；OR 只能写在分组里：`anyOf(g -> g.eq(a, 1).like(b, kw))` 生成 `(a = ? OR b LIKE ?)`，`allOf` 生成 AND 分组，可嵌套；HAVING 用 `havingAnyOf/havingAllOf`。分组内不能用 `scope*`。
 - 外部排序字段通过 `PageRequest`/`Sort` 传入，仓库会映射为列名并校验。
 

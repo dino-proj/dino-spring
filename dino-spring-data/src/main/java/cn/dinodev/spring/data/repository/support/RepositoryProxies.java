@@ -16,11 +16,14 @@ import java.util.Map;
 import org.springframework.core.ResolvableType;
 
 import cn.dinodev.spring.data.repository.DinoRepository;
+import cn.dinodev.spring.data.repository.NativeQuery;
 import cn.dinodev.spring.data.repository.query.DerivedQuery;
+import cn.dinodev.spring.data.repository.query.NativeQueryMethod;
+import cn.dinodev.spring.data.repository.query.RepositoryQuery;
 
 /**
  * 为仓库接口创建 JDK 动态代理：default 方法按接口实现调用，{@link DinoRepository} 的方法委托给
- * {@link SimpleDinoRepository}，其他抽象方法按方法名解析为派生查询（见 {@link DerivedQuery}）。
+ * {@link SimpleDinoRepository}，标注 {@link NativeQuery} 的抽象方法执行声明的原生 SQL，其他抽象方法按方法名解析为派生查询（见 {@link DerivedQuery}）。
  * 方法名、参数或返回类型不合法时在创建代理（应用启动）时报错；不支持 {@code @Query}。
  *
  * @author Cody Lu
@@ -53,7 +56,7 @@ public final class RepositoryProxies {
       throw new IllegalStateException("Cannot resolve entity type of " + repositoryInterface.getName());
     }
     final SimpleDinoRepository<?, ?> target = newTarget(entity, key, ctx);
-    final Map<Method, DerivedQuery> queries = derivedQueries(repositoryInterface, target);
+    final Map<Method, RepositoryQuery> queries = derivedQueries(repositoryInterface, target);
     return (R) Proxy.newProxyInstance(repositoryInterface.getClassLoader(), new Class<?>[] { repositoryInterface },
         new Handler(repositoryInterface, target, queries));
   }
@@ -63,9 +66,9 @@ public final class RepositoryProxies {
     return new SimpleDinoRepository<>(entity, key, ctx);
   }
 
-  private static Map<Method, DerivedQuery> derivedQueries(final Class<?> repositoryInterface,
+  private static Map<Method, RepositoryQuery> derivedQueries(final Class<?> repositoryInterface,
       final SimpleDinoRepository<?, ?> target) {
-    final Map<Method, DerivedQuery> queries = new HashMap<>();
+    final Map<Method, RepositoryQuery> queries = new HashMap<>();
     final List<String> invalid = new ArrayList<>();
     for (Method m : repositoryInterface.getMethods()) {
       if (!Modifier.isAbstract(m.getModifiers()) || m.isDefault()
@@ -73,21 +76,22 @@ public final class RepositoryProxies {
         continue;
       }
       try {
-        queries.put(m, DerivedQuery.of(m, repositoryInterface, target));
+        queries.put(m, m.isAnnotationPresent(NativeQuery.class) ? NativeQueryMethod.of(m, repositoryInterface)
+            : DerivedQuery.of(m, repositoryInterface, target));
       } catch (IllegalArgumentException e) {
         invalid.add(m.getDeclaringClass().getSimpleName() + "." + m.getName() + ": " + e.getMessage());
       }
     }
     if (!invalid.isEmpty()) {
       throw new IllegalStateException("Repository " + repositoryInterface.getName()
-          + " declares methods that cannot be derived as queries (write complex queries as default methods using "
-          + "select()/update()/...): " + invalid);
+          + " declares invalid query methods (derived query names or @NativeQuery; write complex queries as default "
+          + "methods using select()/update()/...): " + invalid);
     }
     return Map.copyOf(queries);
   }
 
   private record Handler(Class<?> repositoryInterface, SimpleDinoRepository<?, ?> target,
-      Map<Method, DerivedQuery> queries) implements InvocationHandler {
+      Map<Method, RepositoryQuery> queries) implements InvocationHandler {
 
     @Override
     @SuppressWarnings("PMD.CompareObjectsWithEquals")
@@ -103,7 +107,7 @@ public final class RepositoryProxies {
       if (method.isDefault() && method.getDeclaringClass() != DinoRepository.class) {
         return InvocationHandler.invokeDefault(proxy, method, args);
       }
-      final DerivedQuery query = queries.get(method);
+      final RepositoryQuery query = queries.get(method);
       if (query != null) {
         return query.execute(target, args);
       }

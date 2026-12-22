@@ -41,7 +41,7 @@ import cn.dinodev.sql.builder.WhereClause;
  * @author Cody Lu
  * @since 2026-12-18
  */
-public final class DerivedQuery {
+public final class DerivedQuery implements RepositoryQuery {
 
   /** 返回值的包装形式。 */
   private enum Wrapper {
@@ -168,6 +168,7 @@ public final class DerivedQuery {
    * @param args 方法参数
    * @return 结果
    */
+  @Override
   public Object execute(final DinoRepository<?, ?> repository, final Object[] args) {
     final Object[] actual = args == null ? new Object[0] : args;
     return switch (tree.kind()) {

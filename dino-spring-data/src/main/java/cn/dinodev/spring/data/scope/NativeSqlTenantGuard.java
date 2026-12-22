@@ -51,46 +51,69 @@ public final class NativeSqlTenantGuard {
     if (TENANT_TABLES.isEmpty()) {
       return null;
     }
-    final int n = sql.length();
-    int i = 0;
-    while (i < n) {
-      final char c = sql.charAt(i);
-      if (c == '\'') {
-        i = skipQuoted(sql, i, '\'');
-      } else if (c == '-' && i + 1 < n && sql.charAt(i + 1) == '-') {
-        final int eol = sql.indexOf('\n', i);
-        i = eol < 0 ? n : eol + 1;
-      } else if (c == '/' && i + 1 < n && sql.charAt(i + 1) == '*') {
-        final int end = sql.indexOf("*/", i + 2);
-        i = end < 0 ? n : end + 2;
-      } else if (c == '$' && dollarTag(sql, i) != null) {
-        final String tag = dollarTag(sql, i);
-        final int end = sql.indexOf(tag, i + tag.length());
-        i = end < 0 ? n : end + tag.length();
-      } else if (c == '"' || c == '`') {
-        final int end = skipQuoted(sql, i, c);
-        final String hit = match(sql.substring(i + 1, Math.max(i + 1, end - 1)).replace(String.valueOf(c) + c,
-            String.valueOf(c)), false);
+    int pos = 0;
+    while (pos < sql.length()) {
+      final int skipped = skipNonCode(sql, pos);
+      if (skipped != pos) {
+        pos = skipped;
+        continue;
+      }
+      final char ch = sql.charAt(pos);
+      if (ch == '"' || ch == '`') {
+        final int end = skipQuoted(sql, pos, ch);
+        final String quote = String.valueOf(ch);
+        final String hit = match(sql.substring(pos + 1, Math.max(pos + 1, end - 1)).replace(quote + quote, quote),
+            false);
         if (hit != null) {
           return hit;
         }
-        i = end;
-      } else if (Character.isLetter(c) || c == '_') {
-        int end = i + 1;
-        while (end < n && (Character.isLetterOrDigit(sql.charAt(end)) || sql.charAt(end) == '_'
-            || sql.charAt(end) == '$')) {
-          end++;
-        }
-        final String hit = match(sql.substring(i, end), true);
+        pos = end;
+      } else if (Character.isLetter(ch) || ch == '_') {
+        final int end = identifierEnd(sql, pos);
+        final String hit = match(sql.substring(pos, end), true);
         if (hit != null) {
           return hit;
         }
-        i = end;
+        pos = end;
       } else {
-        i++;
+        pos++;
       }
     }
     return null;
+  }
+
+  /** 跳过字符串字面量、注释与 dollar-quote；不是这些结构时原样返回 pos。 */
+  private static int skipNonCode(final String sql, final int pos) {
+    final char ch = sql.charAt(pos);
+    final char next = pos + 1 < sql.length() ? sql.charAt(pos + 1) : '\0';
+    if (ch == '\'') {
+      return skipQuoted(sql, pos, '\'');
+    }
+    if (ch == '-' && next == '-') {
+      final int eol = sql.indexOf('\n', pos);
+      return eol < 0 ? sql.length() : eol + 1;
+    }
+    if (ch == '/' && next == '*') {
+      final int end = sql.indexOf("*/", pos + 2);
+      return end < 0 ? sql.length() : end + 2;
+    }
+    if (ch == '$') {
+      final String tag = dollarTag(sql, pos);
+      if (tag != null) {
+        final int end = sql.indexOf(tag, pos + tag.length());
+        return end < 0 ? sql.length() : end + tag.length();
+      }
+    }
+    return pos;
+  }
+
+  private static int identifierEnd(final String sql, final int start) {
+    int end = start + 1;
+    while (end < sql.length() && (Character.isLetterOrDigit(sql.charAt(end)) || sql.charAt(end) == '_'
+        || sql.charAt(end) == '$')) {
+      end++;
+    }
+    return end;
   }
 
   @Nullable
@@ -109,16 +132,16 @@ public final class NativeSqlTenantGuard {
 
   /** 返回引号结束后的位置；连续两个引号视为转义。 */
   private static int skipQuoted(final String sql, final int start, final char quote) {
-    int i = start + 1;
-    while (i < sql.length()) {
-      if (sql.charAt(i) == quote) {
-        if (i + 1 < sql.length() && sql.charAt(i + 1) == quote) {
-          i += 2;
+    int pos = start + 1;
+    while (pos < sql.length()) {
+      if (sql.charAt(pos) == quote) {
+        if (pos + 1 < sql.length() && sql.charAt(pos + 1) == quote) {
+          pos += 2;
           continue;
         }
-        return i + 1;
+        return pos + 1;
       }
-      i++;
+      pos++;
     }
     return sql.length();
   }
@@ -126,13 +149,13 @@ public final class NativeSqlTenantGuard {
   /** PostgreSQL dollar-quote 开始标记（如 {@code $$}、{@code $body$}），不是则返回 null（如 {@code $1}）。 */
   @Nullable
   private static String dollarTag(final String sql, final int start) {
-    int i = start + 1;
-    while (i < sql.length() && (Character.isLetterOrDigit(sql.charAt(i)) || sql.charAt(i) == '_')) {
-      if (i == start + 1 && Character.isDigit(sql.charAt(i))) {
+    int pos = start + 1;
+    while (pos < sql.length() && (Character.isLetterOrDigit(sql.charAt(pos)) || sql.charAt(pos) == '_')) {
+      if (pos == start + 1 && Character.isDigit(sql.charAt(pos))) {
         return null;
       }
-      i++;
+      pos++;
     }
-    return i < sql.length() && sql.charAt(i) == '$' ? sql.substring(start, i + 1) : null;
+    return pos < sql.length() && sql.charAt(pos) == '$' ? sql.substring(start, pos + 1) : null;
   }
 }

@@ -4,6 +4,7 @@
 package cn.dinodev.spring.data.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -318,6 +319,23 @@ class DataScopeIsolationTest {
     }
 
     @Test
+    @DisplayName("@NativeQuery：列表 / Optional / 单值 / 简单类型 / 集合展开 / 修改语句；租户表同样受防护")
+    void declarativeNativeQuery() {
+      account("q1", 10L);
+      account("q2", 20L);
+      assertEquals(List.of("q2"), accounts.nativeByMinBalance(15L).stream().map(Account::getId).toList());
+      assertEquals("q1", accounts.nativeFindById("q1").orElseThrow().getId());
+      assertTrue(accounts.nativeFindById("none").isEmpty());
+      assertNull(accounts.nativeGetById("none"));
+      assertEquals(2L, accounts.nativeCount());
+      assertEquals(List.of(10L, 20L), accounts.nativeBalances(List.of("q1", "q2")));
+      assertEquals(1, accounts.nativeAddBalance("q1", 5L));
+      assertEquals(15L, accounts.getById("q1").getBalance());
+      assertThrows(IllegalStateException.class, accounts::nativeNoteTitles);
+      assertNotNull(DataScope.runAsSystem("test: native note titles", accounts::nativeNoteTitles));
+    }
+
+    @Test
     @DisplayName("租户实体：只能在系统作用域执行，租户上下文中也不行")
     void tenantEntityRequiresSystemScope() {
       final String sql = "SELECT * FROM t_note";
@@ -466,9 +484,13 @@ class DataScopeIsolationTest {
     }
 
     @Test
-    @DisplayName("仓库接口中的抽象方法在创建时被拒绝")
+    @DisplayName("仓库接口中的抽象方法在创建时被拒绝；@NativeQuery 占位符或返回类型不合法同样被拒绝")
     void abstractMethodsRejected() {
       assertThrows(IllegalStateException.class, () -> RepositoryProxies.create(BadRepository.class, ctx));
+      assertThrows(IllegalStateException.class, () -> RepositoryProxies.create(
+          cn.dinodev.spring.data.fixture.Repositories.BadNativeRepository.class, ctx));
+      assertThrows(IllegalStateException.class, () -> RepositoryProxies.create(
+          cn.dinodev.spring.data.fixture.Repositories.BadNativeUpdateRepository.class, ctx));
     }
   }
 }

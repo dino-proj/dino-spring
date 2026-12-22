@@ -12,6 +12,7 @@ import cn.dinodev.spring.commons.page.PageRequest;
 import cn.dinodev.spring.commons.page.Sort;
 
 import cn.dinodev.spring.data.repository.DinoRepository;
+import cn.dinodev.spring.data.repository.NativeQuery;
 import cn.dinodev.spring.data.repository.NoRepositoryBean;
 
 /**
@@ -181,6 +182,82 @@ public final class Repositories {
    * Account 仓库。
    */
   public interface AccountRepository extends DinoRepository<Account, String> {
+
+    /**
+     * @param min 最小余额
+     * @return 账户
+     */
+    @NativeQuery("SELECT * FROM t_account WHERE balance >= :min ORDER BY id")
+    List<Account> nativeByMinBalance(long min);
+
+    /**
+     * @param id ID
+     * @return 账户
+     */
+    @NativeQuery("SELECT * FROM t_account WHERE id = :id")
+    Optional<Account> nativeFindById(String id);
+
+    /**
+     * @param id ID
+     * @return 账户，不存在为 null
+     */
+    @NativeQuery("SELECT * FROM t_account WHERE id = :id")
+    Account nativeGetById(String id);
+
+    /**
+     * @return 总数
+     */
+    @NativeQuery("SELECT COUNT(*) FROM t_account -- :ignored")
+    long nativeCount();
+
+    /**
+     * @param ids ID 集合
+     * @return 余额
+     */
+    @NativeQuery("SELECT balance FROM t_account WHERE id IN (:ids) AND id <> ':notParam' ORDER BY id")
+    List<Long> nativeBalances(Collection<String> ids);
+
+    /**
+     * @param id ID
+     * @param delta 增量
+     * @return 影响行数
+     */
+    @NativeQuery("UPDATE t_account SET balance = balance + :delta WHERE id = :id")
+    int nativeAddBalance(String id, long delta);
+
+    /**
+     * @return 便签标题（租户表，必须在系统作用域执行）
+     */
+    @NativeQuery("SELECT title FROM t_note ORDER BY id")
+    List<String> nativeNoteTitles();
+  }
+
+  /**
+   * 占位符与参数不一致，创建代理时应失败（不参与扫描）。
+   */
+  @NoRepositoryBean
+  public interface BadNativeRepository extends DinoRepository<Account, String> {
+
+    /**
+     * @param name 名称
+     * @return 结果
+     */
+    @NativeQuery("SELECT * FROM t_account WHERE id = :id")
+    List<Account> wrongName(String name);
+  }
+
+  /**
+   * 修改语句返回类型不合法，创建代理时应失败（不参与扫描）。
+   */
+  @NoRepositoryBean
+  public interface BadNativeUpdateRepository extends DinoRepository<Account, String> {
+
+    /**
+     * @param id ID
+     * @return 结果
+     */
+    @NativeQuery("DELETE FROM t_account WHERE id = :id")
+    List<Account> deleteReturningList(String id);
   }
 
   /**

@@ -38,7 +38,7 @@ cd dino-spring-core    && mvn -B -o install        # 含仓库/实体冒烟测�
 - 仓库是接口：`interface XxxRepository extends DinoRepository<XxxEntity, K>`；带泛型的中间接口加 `@NoRepositoryBean`。
 - 简单查询可声明为**派生查询**（Spring Data 风格，见 `repository/query/DerivedQuery`）：`find/get/query/read/search/count/exists/deleteBy…`，`And/Or`、`Is/Not/LessThan/GreaterThan/Between/In/NotIn/IsNull/Like/StartingWith/Containing/True/False`、`OrderBy…Asc|Desc`、`First/Top N`、`Distinct`，参数可带 `PageRequest`/`Sort`/`Class<R>`。返回实体查全部列，返回接口/DTO 只查对应列，`Class<R>` 动态投影。方法名、参数、返回类型不合法时启动即报错。
 - 派生查询的 LIKE 类条件遇 null/空白抛异常（不忽略）；`deleteBy` 遵循逻辑删除；单值返回多于一条抛 `IncorrectResultSizeDataAccessException`。
-- 复杂查询写成 **default 方法**；**不支持 `@Query`**。构建器难以表达的 SQL（CTE、LATERAL、jsonb 运算等）用受限的 `nativeQuery/nativeQueryOne/nativeUpdate(sql, Map params, ...)`：命名参数、集合自动展开、`SqlParameterValue` 原样绑定（参数用 `NativeParams.of(...)` 构造，带类型的 null 用 `NativeParams.typed(v, Type.class)`），不追加逻辑删除条件，租户实体只能在 `DataScope.runAsSystem` 中执行。
+- 复杂查询写成 **default 方法**；**不支持 `@Query`**。构建器难以表达的 SQL（CTE、LATERAL、DISTINCT ON 等）：静态 SQL 优先用抽象方法上的 `@NativeQuery("... :name ...")`（参数按同名方法参数绑定，null 按声明类型绑定，启动时校验占位符；返回 List/Optional/单值，修改语句返回影响行数）；动态 SQL 用受限的 `nativeQuery/nativeQueryOne/nativeUpdate(sql, Map params, ...)`：命名参数、集合自动展开、`SqlParameterValue` 原样绑定（参数用 `NativeParams.of(...)` 构造，带类型的 null 用 `NativeParams.typed(v, Type.class)`），不追加逻辑删除条件，仓库实体为租户实体、或 SQL 中引用了任何租户表（按表名识别，忽略字面量与注释）时，只能在 `DataScope.runAsSystem` 中执行。
 - 唯一执行路径：`select()/select(alias)/selectFrom(Entity.class, alias)/update()/insert()/hardDelete()` 返回**已施加作用域**的构建器 → `list/findOne/queryList/queryOne/page/count/exists/execute` 执行。
 - 自行 `XxxSqlBuilder.create(...)` 的构建器只能在 `DataScope.runAsSystem(...)` 中执行。
 - 用 `column("propertyOrColumn")` 获取带引号的列名，未知名称直接抛异常。

@@ -279,9 +279,12 @@ class DataScopeIsolationTest {
       account("t1", 10L);
       account("t2", 20L);
       final String sql = "SELECT id FROM t_account WHERE CAST(:id AS VARCHAR) IS NULL OR id = :id ORDER BY id";
-      final Map<String, Object> nullId = new java.util.HashMap<>();
-      nullId.put("id", new org.springframework.jdbc.core.SqlParameterValue(java.sql.Types.VARCHAR, null));
-      assertEquals(List.of("t1", "t2"), accounts.nativeQuery(sql, nullId, String.class));
+      assertEquals(List.of("t1", "t2"),
+          accounts.nativeQuery(sql, NativeParams.of("id", NativeParams.typed(null, String.class)), String.class));
+      assertEquals(List.of("t1"),
+          accounts.nativeQuery(sql, NativeParams.of("id", NativeParams.typed("t1", String.class)), String.class));
+      assertThrows(IllegalArgumentException.class, () -> NativeParams.of("id"));
+      assertThrows(IllegalArgumentException.class, () -> NativeParams.of(1, "x"));
       assertEquals(List.of("t2"), accounts.nativeQuery("SELECT id FROM t_account WHERE id = :id",
           Map.of("id", new org.springframework.jdbc.core.SqlParameterValue(java.sql.Types.VARCHAR, "t2")), String.class));
     }

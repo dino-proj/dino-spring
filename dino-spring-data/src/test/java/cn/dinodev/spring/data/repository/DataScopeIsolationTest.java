@@ -318,6 +318,21 @@ class DataScopeIsolationTest {
           WHERE id <> 't_note' /* t_ledger_x */ AND id = :id""", Map.of("id", "g1"), String.class));
     }
 
+    /** record 投影：组件按下划线列名匹配，缺少的列为 null / 默认值。 */
+    record AccountView(String id, long balance, Long versionNo, long missingCount) {
+    }
+
+    @Test
+    @DisplayName("record 结果：构建器与原生 SQL 都按组件名映射列")
+    void recordResults() {
+      account("r1", 7L);
+      final AccountView view = accounts.getOne(accounts.select().columns("id", "balance").eq("id", "r1"),
+          AccountView.class);
+      assertEquals(new AccountView("r1", 7L, null, 0L), view);
+      assertEquals(List.of(new AccountView("r1", 7L, 3L, 0L)), accounts.nativeQuery(
+          "SELECT id, balance, 3 AS version_no FROM t_account WHERE id = :id", Map.of("id", "r1"), AccountView.class));
+    }
+
     @Test
     @DisplayName("@GeneratedValue 的 String 主键：为空时插入生成 UUID，已指定的保留")
     void uuidIdGeneratedOnInsert() {

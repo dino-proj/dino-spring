@@ -27,6 +27,7 @@ import cn.dinodev.spring.data.meta.EntityMeta;
  * <ul>
  *   <li>简单类型（含可转字符串的自定义类型）：取第一列并转换；</li>
  *   <li>接口：先映射为属性名（驼峰）→ 值的 Map，再生成接口投影；</li>
+ *   <li>record：按组件名匹配列（下划线或同名，不区分大小写），经规范构造器创建；缺少的列为 null / 基本类型默认值；</li>
  *   <li>其他类：按 {@link EntityMeta} 将列映射到属性，未知列忽略。</li>
  * </ul>
  * 类型级信息（元数据、构造器）按类型缓存；列下标到属性的映射计划在每次查询的第一行计算，之后各行复用。
@@ -61,13 +62,14 @@ public final class RowMappers {
       case SIMPLE -> (RowMapper<Object>) (rs, rowNum) -> codec.convert(JdbcUtils.getResultSetValue(rs, 1), type);
       case MAP -> new MapMapper(false, null);
       case INTERFACE -> new MapMapper(true, type);
+      case RECORD -> new RecordMapper(shape);
       default -> new BeanMapper(shape);
     };
   }
 
   /** 映射种类。 */
   private enum Kind {
-    SIMPLE, MAP, INTERFACE, BEAN
+    SIMPLE, MAP, INTERFACE, RECORD, BEAN
   }
 
   /**
@@ -84,6 +86,15 @@ public final class RowMappers {
       }
       if (type.isInterface()) {
         return new Shape(Kind.INTERFACE, null, null);
+      }
+      if (type.isRecord()) {
+        final Class<?>[] types = java.util.Arrays.stream(type.getRecordComponents())
+            .map(java.lang.reflect.RecordComponent::getType).toArray(Class<?>[]::new);
+        try {
+          return new Shape(Kind.RECORD, null, ReflectionUtils.accessibleConstructor(type, types));
+        } catch (NoSuchMethodException e) {
+          throw new IllegalStateException("No canonical constructor for record " + type.getName(), e);
+        }
       }
       final Constructor<?> constructor = BeanUtils.getResolvableConstructor(type);
       ReflectionUtils.makeAccessible(constructor);
@@ -121,6 +132,49 @@ public final class RowMappers {
       }
       return bean;
     }
+  }
+
+  /**
+   * 映射到 record，第一行计算组件到列下标的映射。
+   */
+  private final class RecordMapper implements RowMapper<Object> {
+
+    private final Shape shape;
+    private int[] plan;
+
+    RecordMapper(final Shape shape) {
+      this.shape = shape;
+    }
+
+    @Override
+    public Object mapRow(final ResultSet rs, final int rowNum) throws SQLException {
+      final java.lang.reflect.RecordComponent[] components = shape.constructor.getDeclaringClass()
+          .getRecordComponents();
+      if (plan == null) {
+        final ResultSetMetaData md = rs.getMetaData();
+        final Map<String, Integer> byLabel = new java.util.HashMap<>();
+        for (int i = 1; i <= md.getColumnCount(); i++) {
+          byLabel.putIfAbsent(JdbcUtils.lookupColumnName(md, i).toLowerCase(Locale.ROOT), i);
+        }
+        plan = new int[components.length];
+        for (int i = 0; i < components.length; i++) {
+          final String name = components[i].getName();
+          plan[i] = byLabel.getOrDefault(NamingUtils.toSnake(name).toLowerCase(Locale.ROOT),
+              byLabel.getOrDefault(name.toLowerCase(Locale.ROOT), 0));
+        }
+      }
+      final Object[] args = new Object[components.length];
+      for (int i = 0; i < components.length; i++) {
+        final Class<?> type = components[i].getType();
+        final Object value = plan[i] == 0 ? null : codec.convert(JdbcUtils.getResultSetValue(rs, plan[i]), type);
+        args[i] = value == null && type.isPrimitive() ? primitiveDefault(type) : value;
+      }
+      return BeanUtils.instantiateClass(shape.constructor, args);
+    }
+  }
+
+  private static Object primitiveDefault(final Class<?> type) {
+    return java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(type, 1), 0);
   }
 
   /**

@@ -36,6 +36,8 @@ public final class NativeQueryMethod implements RepositoryQuery {
   private static final Pattern MODIFYING = Pattern.compile("^\\s*(INSERT|UPDATE|DELETE|MERGE)\\b",
       Pattern.CASE_INSENSITIVE);
 
+  private static final Pattern RETURNING = Pattern.compile("\\bRETURNING\\b", Pattern.CASE_INSENSITIVE);
+
   /** 执行方式。 */
   private enum Kind {
     LIST, OPTIONAL, SINGLE, UPDATE
@@ -67,7 +69,9 @@ public final class NativeQueryMethod implements RepositoryQuery {
 
     final ResolvableType type = ResolvableType.forMethodReturnType(method, repositoryInterface);
     this.returnType = type.resolve(Object.class);
-    final boolean modifying = annotation.modifying() || MODIFYING.matcher(sql).find();
+    // INSERT / UPDATE / DELETE ... RETURNING 返回结果行，按查询执行
+    final boolean modifying = annotation.modifying()
+        || MODIFYING.matcher(sql).find() && !RETURNING.matcher(stripLiterals(sql)).find();
     if (modifying) {
       final Class<?> boxed = ClassUtils.resolvePrimitiveIfNecessary(returnType);
       if (returnType != void.class && boxed != Integer.class && boxed != Long.class) {
@@ -122,9 +126,12 @@ public final class NativeQueryMethod implements RepositoryQuery {
   }
 
   /** SQL 中的命名占位符（忽略字符串字面量、注释与 {@code ::} 类型转换）。 */
+  private static String stripLiterals(final String sql) {
+    return sql.replaceAll("'(?:[^']|'')*'", "''").replaceAll("--[^\\n]*", "").replaceAll("(?s)/\\*.*?\\*/", "");
+  }
+
   static Set<String> placeholders(final String sql) {
-    final String stripped = sql.replaceAll("'(?:[^']|'')*'", "''").replaceAll("--[^\\n]*", "")
-        .replaceAll("(?s)/\\*.*?\\*/", "");
+    final String stripped = stripLiterals(sql);
     final Set<String> result = new LinkedHashSet<>();
     final Matcher matcher = PLACEHOLDER.matcher(stripped);
     while (matcher.find()) {

@@ -17,8 +17,8 @@ import java.lang.annotation.Target;
  *       带类型的 null，集合参数自动展开。启动时校验占位符与参数一一对应。</li>
  *   <li>返回：{@code List / Collection<R>}、{@code Optional<R>}、单值 {@code R}（无结果为 null，多于一条抛异常）；
  *       {@code R} 可以是实体、接口 / DTO 投影或简单类型。</li>
- *   <li>修改语句（以 INSERT / UPDATE / DELETE / MERGE 开头，或 {@link #modifying()} 为 true）返回影响行数
- *       （{@code int / long / void}）。</li>
+ *   <li>修改语句（以 INSERT / UPDATE / DELETE / MERGE 开头且不含 RETURNING，或 {@link #modifying()} 为 true）返回影响行数
+ *       （{@code int / long / void}）；带 RETURNING 的按查询返回结果行。</li>
  * </ul>
  *
  * <pre>{@code

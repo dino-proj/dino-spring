@@ -247,6 +247,20 @@ public final class Repositories {
   }
 
   /**
+   * 带 RETURNING 的修改语句按查询处理，创建代理时应成功（不参与扫描）。
+   */
+  @NoRepositoryBean
+  public interface ReturningNativeRepository extends DinoRepository<Account, String> {
+
+    /**
+     * @param id ID
+     * @return 删除的 ID
+     */
+    @NativeQuery("DELETE FROM t_account WHERE id = :id RETURNING id")
+    Optional<String> deleteReturning(String id);
+  }
+
+  /**
    * 修改语句返回类型不合法，创建代理时应失败（不参与扫描）。
    */
   @NoRepositoryBean

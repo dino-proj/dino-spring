@@ -522,6 +522,8 @@ class DataScopeIsolationTest {
           cn.dinodev.spring.data.fixture.Repositories.BadNativeRepository.class, ctx));
       assertThrows(IllegalStateException.class, () -> RepositoryProxies.create(
           cn.dinodev.spring.data.fixture.Repositories.BadNativeUpdateRepository.class, ctx));
+      assertNotNull(RepositoryProxies.create(
+          cn.dinodev.spring.data.fixture.Repositories.ReturningNativeRepository.class, ctx));
     }
   }
 }

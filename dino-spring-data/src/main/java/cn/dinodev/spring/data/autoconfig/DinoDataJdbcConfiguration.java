@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import cn.dinodev.spring.data.domain.IdGenerator;
 import cn.dinodev.spring.data.jdbc.JsonParameterMode;
 import cn.dinodev.spring.data.jdbc.ValueCodec;
 import cn.dinodev.spring.data.repository.support.RepositoryContext;
@@ -76,12 +77,22 @@ public class DinoDataJdbcConfiguration {
    * @param dialect 方言
    * @param codec 值转换
    * @param tenantNaming 租户命名
+   * @param idGenerator 主键生成
    * @return 仓库上下文
    */
   @Bean
   @ConditionalOnMissingBean
   RepositoryContext dinoRepositoryContext(final JdbcTemplate jdbcTemplate, final Dialect dialect,
-      final ValueCodec codec, final TenantNaming tenantNaming) {
-    return new RepositoryContext(jdbcTemplate, dialect, codec, tenantNaming);
+      final ValueCodec codec, final TenantNaming tenantNaming, final IdGenerator idGenerator) {
+    return new RepositoryContext(jdbcTemplate, dialect, codec, tenantNaming, idGenerator);
+  }
+
+  /**
+   * @return 应用侧主键生成（默认随机 UUID），可注册同类型 Bean 替换
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  IdGenerator dinoIdGenerator() {
+    return IdGenerator.randomUuid();
   }
 }

@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import cn.dinodev.spring.data.domain.IdGenerator;
 import cn.dinodev.spring.data.jdbc.RowMappers;
 import cn.dinodev.spring.data.jdbc.ValueCodec;
 import cn.dinodev.spring.data.meta.EntityMeta;
@@ -22,12 +23,13 @@ import cn.dinodev.sql.dialect.Dialect;
  * @param codec 值转换
  * @param rowMappers 行映射
  * @param tenantNaming 租户物理命名
+ * @param idGenerator 应用侧主键生成（String / UUID 主键）
  * @param cache 其他实体的仓库缓存（内部使用）
  * @author Cody Lu
  * @since 2026-12-17
  */
 public record RepositoryContext(JdbcTemplate jdbc, Dialect dialect, ValueCodec codec, RowMappers rowMappers,
-    TenantNaming tenantNaming, Map<Class<?>, SimpleDinoRepository<?, ?>> cache) {
+    TenantNaming tenantNaming, IdGenerator idGenerator, Map<Class<?>, SimpleDinoRepository<?, ?>> cache) {
 
   /**
    * @param jdbc JdbcTemplate
@@ -37,7 +39,19 @@ public record RepositoryContext(JdbcTemplate jdbc, Dialect dialect, ValueCodec c
    */
   public RepositoryContext(final JdbcTemplate jdbc, final Dialect dialect, final ValueCodec codec,
       final TenantNaming tenantNaming) {
-    this(jdbc, dialect, codec, new RowMappers(codec), tenantNaming, new ConcurrentHashMap<>());
+    this(jdbc, dialect, codec, tenantNaming, IdGenerator.randomUuid());
+  }
+
+  /**
+   * @param jdbc JdbcTemplate
+   * @param dialect 方言
+   * @param codec 值转换
+   * @param tenantNaming 租户物理命名
+   * @param idGenerator 应用侧主键生成
+   */
+  public RepositoryContext(final JdbcTemplate jdbc, final Dialect dialect, final ValueCodec codec,
+      final TenantNaming tenantNaming, final IdGenerator idGenerator) {
+    this(jdbc, dialect, codec, new RowMappers(codec), tenantNaming, idGenerator, new ConcurrentHashMap<>());
   }
 
   /**

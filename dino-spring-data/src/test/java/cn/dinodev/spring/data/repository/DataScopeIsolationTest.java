@@ -319,6 +319,24 @@ class DataScopeIsolationTest {
     }
 
     @Test
+    @DisplayName("@GeneratedValue 的 String 主键：为空时插入生成 UUID，已指定的保留")
+    void uuidIdGeneratedOnInsert() {
+      final Account generated = new Account();
+      generated.setBalance(1L);
+      accounts.insert(generated);
+      assertEquals(36, generated.getId().length());
+      assertEquals(generated.getId(), java.util.UUID.fromString(generated.getId()).toString());
+      assertNotNull(accounts.getById(generated.getId()));
+      final Account empty = new Account();
+      empty.setId("");
+      empty.setBalance(2L);
+      accounts.insertAll(List.of(empty));
+      assertEquals(36, empty.getId().length());
+      account("given", 3L);
+      assertNotNull(accounts.getById("given"));
+    }
+
+    @Test
     @DisplayName("getOne / findOne：取排序后的第一条，无结果为 null / empty；作用域照常生效")
     void getOneReturnsFirstOrNull() {
       account("o2", 20L);

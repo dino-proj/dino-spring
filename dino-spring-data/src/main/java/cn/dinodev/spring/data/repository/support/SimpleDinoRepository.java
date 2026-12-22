@@ -566,6 +566,9 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   }
 
   private void prepareInsert(final T entity) {
+    if (meta.isUuidGenerated()) {
+      assignUuid(entity);
+    }
     if (entity instanceof EntityBase<?> base) {
       final Date now = new Date();
       if (base.getCreateAt() == null) {
@@ -583,6 +586,16 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
     }
     if (meta.getTenantLevel() == cn.dinodev.spring.data.domain.TenantLevel.ROW) {
       assignTenant(entity);
+    }
+  }
+
+  /** {@code @GeneratedValue} 的 String / UUID 主键为空时生成。 */
+  private void assignUuid(final T entity) {
+    final ColumnMeta id = meta.getIdColumn();
+    final Object current = id.get(entity);
+    if (current == null || current instanceof String text && text.isEmpty()) {
+      final java.util.UUID uuid = ctx.idGenerator().uuid();
+      id.set(entity, id.javaType() == String.class ? uuid.toString() : uuid);
     }
   }
 

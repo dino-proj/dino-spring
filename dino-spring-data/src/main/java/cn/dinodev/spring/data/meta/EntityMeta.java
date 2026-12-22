@@ -35,6 +35,8 @@ import cn.dinodev.spring.data.domain.Versioned;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -79,6 +81,7 @@ public final class EntityMeta {
   private final Map<String, ColumnMeta> byProperty;
   private final Map<String, ColumnMeta> byColumn;
   private final ColumnMeta idColumn;
+  private final boolean uuidGenerated;
 
   private EntityMeta(final Class<?> domainClass) {
     this.domainClass = domainClass;
@@ -107,6 +110,7 @@ public final class EntityMeta {
     this.byProperty = Collections.unmodifiableMap(props);
     this.byColumn = Collections.unmodifiableMap(cols);
     this.idColumn = id;
+    this.uuidGenerated = id != null && isUuidGenerated(domainClass, id);
     if (tenantLevel == TenantLevel.ROW && !cols.containsKey(TENANT_COLUMN)) {
       throw new IllegalStateException(domainClass.getName() + " is a TenantRowEntity without column " + TENANT_COLUMN);
     }
@@ -251,6 +255,29 @@ public final class EntityMeta {
    */
   public List<ColumnMeta> getColumns() {
     return columns;
+  }
+
+  /**
+   * 主键是否由应用生成 UUID：{@code @GeneratedValue}（AUTO / UUID 策略）且类型为 String 或 UUID。
+   *
+   * @return 是否插入时生成 UUID
+   */
+  public boolean isUuidGenerated() {
+    return uuidGenerated;
+  }
+
+  private static boolean isUuidGenerated(final Class<?> cls, final ColumnMeta id) {
+    final Field field = org.springframework.util.ReflectionUtils.findField(cls, id.property());
+    final GeneratedValue generated = field == null ? null : field.getAnnotation(GeneratedValue.class);
+    if (generated == null) {
+      return false;
+    }
+    final boolean uuidType = id.javaType() == String.class || id.javaType() == java.util.UUID.class;
+    if (generated.strategy() == GenerationType.UUID && !uuidType) {
+      throw new IllegalStateException(cls.getName() + "." + id.property()
+          + ": @GeneratedValue(strategy = UUID) requires a String or java.util.UUID id");
+    }
+    return uuidType && (generated.strategy() == GenerationType.AUTO || generated.strategy() == GenerationType.UUID);
   }
 
   /**

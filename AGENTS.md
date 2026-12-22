@@ -67,7 +67,8 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 列名不要手写引号或 `[...]`，由方言统一加引号。
 - 审计字段（`createAt/updateAt/createBy/updateBy`）与租户由仓库在 `insert/update` 时自动填充。
 - `Versioned` 实体：`update(entity)` 冲突抛 `OptimisticLockingFailureException`；`updateByIdWithVersion` 返回 false。
-- `Service.updateById` 没有匹配的记录时抛 `IncorrectUpdateSemanticsDataAccessException`（与原 Spring Data 一致）；`save` 为 upsert（不存在则插入）。
+- 保存语义（与原 Spring Data 一致）：`save` / `saveBatch` 主键为空时插入、否则更新，`updateById` / `updateBatchById` 只更新，没有匹配记录时均抛 `IncorrectUpdateSemanticsDataAccessException`；主键由业务指定且可能不存在时用 `saveOrUpdate` / `saveOrUpdateBatch`（upsert）或 `insert`。`beforeSaveEntity` / `beforeUpdateEntity` 钩子每个实体只调用一次。
+- 主键生成：`@GeneratedValue`（AUTO / UUID）且类型为 String / UUID 的主键在插入时为空则由 `IdGenerator` Bean 生成（默认随机 UUID，可替换）；数值主键由数据库自增。业务代码不要再手写 `setId(UUID.randomUUID()...)`。
 
 ### SQL 构建（dino-sql-builder 4.1）
 - 列名/表名/别名参数按标识符校验，任意表达式只能用 `xxxRaw`（`whereRaw`、`columnRaw/columnRawAs`、`leftJoinRaw`、`groupByRaw`、`havingRaw`、`orderByRaw`、`setRaw(col, expr, params)`）。Raw 方法只能传可信字符串，值一律用 `?` 绑定。

@@ -68,19 +68,40 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
   <O, P, R> Map<O, R> projection(Class<R> targetCls, Map<O, P> source);
 
   /**
-   * 插入一条记录（选择字段，策略插入）
+   * 保存：主键为空时插入（{@code @GeneratedValue} 的 String / UUID 主键自动生成），否则按主键更新，
+   * 没有匹配的记录时抛 {@link org.springframework.dao.IncorrectUpdateSemanticsDataAccessException}。
+   * 主键由业务指定、可能不存在时用 {@link #saveOrUpdate} 或 {@code repository().insert}。
    *
    * @param entity 实体对象
    * @return 返回保存的对象
    */
   @Transactional(rollbackFor = Exception.class)
   default <S extends T> S save(S entity) {
-    if (isNew(entity)) {
+    if (hasEmptyId(entity)) {
       repository().insert(entity);
     } else {
-      repository().update(entity);
+      updateOrThrow(entity);
     }
     return entity;
+  }
+
+  /**
+   * 主键为空（null 或空字符串）。
+   *
+   * @param entity 实体
+   * @return 是否为空
+   */
+  default boolean hasEmptyId(T entity) {
+    var id = repository().entityMeta().requireIdColumn().get(entity);
+    return id == null || id instanceof String text && text.isEmpty();
+  }
+
+  private void updateOrThrow(T entity) {
+    if (!repository().update(entity)) {
+      throw new org.springframework.dao.IncorrectUpdateSemanticsDataAccessException(
+          "No row updated for " + entity.getClass().getSimpleName() + " id="
+              + repository().entityMeta().requireIdColumn().get(entity));
+    }
   }
 
 
@@ -96,11 +117,11 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
   }
 
   /**
-   * 插入（批量）
+   * 批量保存，语义同 {@link #save}：主键为空的批量插入，其余逐条更新（不存在则抛异常）。
    *
    * @param entityList 实体对象集合
    * @param batchSize  插入批次数量
-   * @return 是否插入成功
+   * @return 是否全部保存
    */
   @Transactional(rollbackFor = Exception.class)
   boolean saveBatch(Collection<T> entityList, int batchSize);
@@ -117,16 +138,14 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
   }
 
   /**
-   * 批量修改插入
+   * 批量插入或更新（upsert）：主键不存在的插入，存在的更新。
    *
    * @param entityList 实体对象集合
    * @param batchSize  每次的数量
-   * @return 是否插入成功
+   * @return 是否全部保存
    */
   @Transactional(rollbackFor = Exception.class)
-  default boolean saveOrUpdateBatch(Collection<T> entityList, int batchSize) {
-    return saveBatch(entityList, batchSize);
-  }
+  boolean saveOrUpdateBatch(Collection<T> entityList, int batchSize);
 
   /**
    * 根据 ID 删除
@@ -162,11 +181,7 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    * @throws org.springframework.dao.IncorrectUpdateSemanticsDataAccessException 没有匹配的记录（不存在或已被作用域过滤）
    */
   default <S extends T> S updateById(S entity) {
-    if (!repository().update(entity)) {
-      throw new org.springframework.dao.IncorrectUpdateSemanticsDataAccessException(
-          "No row updated for " + entity.getClass().getSimpleName() + " id="
-              + repository().entityMeta().requireIdColumn().get(entity));
-    }
+    updateOrThrow(entity);
     return entity;
   }
 
@@ -191,18 +206,24 @@ public interface Service<T, K extends Serializable> extends ListServiceBase<T, K
    */
   @Transactional(rollbackFor = Exception.class)
   default boolean updateBatchById(Collection<T> entityList, int batchSize) {
-    return saveBatch(entityList, batchSize);
+    entityList.forEach(this::updateById);
+    return true;
   }
 
   /**
-   * 保存或更新Entity
+   * 插入或更新（upsert）：主键为空或记录不存在时插入，否则更新。
    *
    * @param entity 实体对象
    * @return 保存的实体对象
    */
   @Transactional(rollbackFor = Exception.class)
   default <S extends T> S saveOrUpdate(S entity) {
-    return save(entity);
+    if (isNew(entity)) {
+      repository().insert(entity);
+    } else {
+      updateOrThrow(entity);
+    }
+    return entity;
   }
 
   /**

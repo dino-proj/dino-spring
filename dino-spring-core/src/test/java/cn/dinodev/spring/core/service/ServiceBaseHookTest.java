@@ -79,4 +79,28 @@ class ServiceBaseHookTest {
         .isInstanceOf(org.springframework.dao.IncorrectUpdateSemanticsDataAccessException.class)
         .hasMessageContaining("id=7");
   }
+
+  @Test
+  @DisplayName("save 严格语义：主键为空插入，有主键必须更新成功；saveOrUpdate 为 upsert；saveBatch 同 save")
+  void strictSaveAndUpsert() {
+    var service = new HookService();
+    var fresh = new HookEntity();
+    service.save(fresh);
+    org.mockito.Mockito.verify(service.repo).insert(fresh);
+
+    var existing = new HookEntity();
+    existing.setId(1L);
+    when(service.repo.update(existing)).thenReturn(false);
+    assertThatThrownBy(() -> service.save(existing))
+        .isInstanceOf(org.springframework.dao.IncorrectUpdateSemanticsDataAccessException.class);
+    assertThatThrownBy(() -> service.saveBatch(List.of(existing)))
+        .isInstanceOf(org.springframework.dao.IncorrectUpdateSemanticsDataAccessException.class);
+
+    var assigned = new HookEntity();
+    assigned.setId(2L);
+    when(service.repo.existsById(2L)).thenReturn(false);
+    service.saveOrUpdate(assigned);
+    org.mockito.Mockito.verify(service.repo).insert(assigned);
+    assertThat(service.calls).containsOnly("save");
+  }
 }

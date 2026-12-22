@@ -98,11 +98,44 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
 
   @Transactional(rollbackFor = Exception.class)
   @Override
+  public <S extends T> S saveOrUpdate(S entity) {
+    if (entity == null) {
+      log.warn("null entity cannot be saved");
+      return null;
+    }
+    beforeSaveEntity(entity);
+    return Service.super.saveOrUpdate(entity);
+  }
+
+  @Transactional(rollbackFor = Exception.class)
+  @Override
   public boolean saveBatch(@Nonnull Collection<T> entityList, int batchSize) {
     var saveCount = new AtomicInteger(0);
     BatchUtils.executeBatch(entityList, batchSize, batch -> {
       batch.forEach(this::beforeSaveEntity);
-      saveCount.addAndGet(saveChunk(batch));
+      var inserts = new java.util.ArrayList<T>();
+      for (T entity : batch) {
+        if (hasEmptyId(entity)) {
+          inserts.add(entity);
+        } else {
+          Service.super.save(entity);
+        }
+      }
+      if (!inserts.isEmpty()) {
+        repository().insertAll(inserts);
+      }
+      saveCount.addAndGet(batch.size());
+    });
+    return saveCount.get() == entityList.size();
+  }
+
+  @Transactional(rollbackFor = Exception.class)
+  @Override
+  public boolean saveOrUpdateBatch(@Nonnull Collection<T> entityList, int batchSize) {
+    var saveCount = new AtomicInteger(0);
+    BatchUtils.executeBatch(entityList, batchSize, batch -> {
+      batch.forEach(this::beforeSaveEntity);
+      saveCount.addAndGet(upsertChunk(batch));
     });
     return saveCount.get() == entityList.size();
   }
@@ -111,7 +144,7 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
    * 一批实体：一次查询找出已存在的主键，新实体批量插入，已存在的逐条更新（保留乐观锁语义）。
    */
   @SuppressWarnings("unchecked")
-  private int saveChunk(Collection<? extends T> batch) {
+  private int upsertChunk(Collection<? extends T> batch) {
     var repo = repository();
     var idColumn = repo.entityMeta().requireIdColumn();
     var ids = batch.stream().map(idColumn::get).filter(Objects::nonNull).map(id -> (K) id).toList();

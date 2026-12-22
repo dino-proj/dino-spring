@@ -19,7 +19,7 @@ CREATE TABLE t_note (
 );
 
 CREATE TABLE t_account (
-  id VARCHAR(32) PRIMARY KEY,
+  id VARCHAR(64) PRIMARY KEY,
   balance BIGINT,
   version BIGINT,
   status VARCHAR(16) NOT NULL,

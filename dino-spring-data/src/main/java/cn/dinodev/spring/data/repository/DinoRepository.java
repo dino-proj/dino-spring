@@ -148,10 +148,22 @@ public interface DinoRepository<T, K> {
   List<T> list(SelectSqlBuilder sql);
 
   /**
+   * 第一条结果（多于一条时取第一条，只从数据库读取一行）。
+   *
    * @param sql 查询
    * @return 第一条结果
    */
   Optional<T> findOne(SelectSqlBuilder sql);
+
+  /**
+   * 同 {@link #findOne(SelectSqlBuilder)}，无结果时返回 null（与 {@link #getById} 一致的可空约定）。
+   *
+   * @param sql 查询
+   * @return 第一条结果，无结果为 null
+   */
+  default T getOne(final SelectSqlBuilder sql) {
+    return findOne(sql).orElse(null);
+  }
 
   /**
    * @param <R> 结果类型
@@ -162,12 +174,26 @@ public interface DinoRepository<T, K> {
   <R> List<R> queryList(SelectSqlBuilder sql, Class<R> type);
 
   /**
+   * 第一条结果（多于一条时取第一条，只从数据库读取一行）。
+   *
    * @param <R> 结果类型
    * @param sql 查询
    * @param type 结果类型
    * @return 第一条结果
    */
   <R> Optional<R> queryOne(SelectSqlBuilder sql, Class<R> type);
+
+  /**
+   * 同 {@link #queryOne(SelectSqlBuilder, Class)}，无结果时返回 null。
+   *
+   * @param <R> 结果类型
+   * @param sql 查询
+   * @param type 结果类型
+   * @return 第一条结果，无结果为 null
+   */
+  default <R> R getOne(final SelectSqlBuilder sql, final Class<R> type) {
+    return queryOne(sql, type).orElse(null);
+  }
 
   /**
    * 查询为 Map。

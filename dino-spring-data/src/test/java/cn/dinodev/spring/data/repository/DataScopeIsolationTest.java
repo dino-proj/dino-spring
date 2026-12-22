@@ -319,6 +319,19 @@ class DataScopeIsolationTest {
     }
 
     @Test
+    @DisplayName("getOne / findOne：取排序后的第一条，无结果为 null / empty；作用域照常生效")
+    void getOneReturnsFirstOrNull() {
+      account("o2", 20L);
+      account("o1", 10L);
+      assertEquals("o1", accounts.getOne(accounts.select().orderByAsc("id")).getId());
+      assertEquals(Long.valueOf(20L), accounts.getOne(accounts.select().columns("balance").orderByDesc("balance"),
+          Long.class));
+      assertNull(accounts.getOne(accounts.select().eq("id", "none")));
+      assertTrue(accounts.findOne(accounts.select().eq("id", "none")).isEmpty());
+      assertThrows(cn.dinodev.spring.data.scope.MissingTenantException.class, () -> notes.getOne(notes.select()));
+    }
+
+    @Test
     @DisplayName("@NativeQuery：列表 / Optional / 单值 / 简单类型 / 集合展开 / 修改语句；租户表同样受防护")
     void declarativeNativeQuery() {
       account("q1", 10L);

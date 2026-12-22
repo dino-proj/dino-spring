@@ -278,7 +278,15 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
 
   @Override
   public <R> Optional<R> queryOne(final SelectSqlBuilder sql, final Class<R> type) {
-    final List<R> list = queryList(sql, type);
+    final SqlFragment fragment = build(sql);
+    final Object[] args = params(fragment);
+    // 只需要第一行：maxRows=1 由驱动 / 数据库截断，不改写 SQL，也不修改调用方的构建器
+    final List<R> list = ctx.jdbc().query(con -> {
+      final PreparedStatement ps = con.prepareStatement(fragment.sql());
+      ps.setMaxRows(1);
+      bind(ps, args);
+      return ps;
+    }, ctx.rowMappers().forType(type));
     return list.isEmpty() ? Optional.empty() : Optional.ofNullable(list.get(0));
   }
 

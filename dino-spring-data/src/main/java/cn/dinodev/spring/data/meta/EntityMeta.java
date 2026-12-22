@@ -86,6 +86,7 @@ public final class EntityMeta {
     this.tableName = table != null && !table.name().isBlank() ? table.name()
         : NamingUtils.toSnake(domainClass.getSimpleName());
     this.tenantLevel = resolveTenantLevel(domainClass);
+    cn.dinodev.spring.data.scope.NativeSqlTenantGuard.register(tableName, tenantLevel);
     this.versioned = Versioned.class.isAssignableFrom(domainClass);
     this.logicalDelete = LogicalDelete.class.isAssignableFrom(domainClass);
     if (logicalDelete && !EntityBase.class.isAssignableFrom(domainClass)) {

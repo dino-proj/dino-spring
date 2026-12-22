@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.springframework.jdbc.core.SqlParameterValue;
+import org.springframework.jdbc.core.SqlTypeValue;
 import org.springframework.jdbc.core.StatementCreatorUtils;
 
 /**
@@ -53,7 +54,25 @@ public final class NativeParams {
    * @return 参数值，或带 SQL 类型的 null
    */
   public static Object typed(final Object value, final Class<?> type) {
-    return value != null ? value
-        : new SqlParameterValue(StatementCreatorUtils.javaTypeToSqlParameterType(type), null);
+    if (value != null) {
+      return value;
+    }
+    final int sqlType = StatementCreatorUtils.javaTypeToSqlParameterType(type);
+    if (sqlType == SqlTypeValue.TYPE_UNKNOWN) {
+      throw new IllegalArgumentException("Cannot infer SQL type for " + type.getName()
+          + "; use typed(value, java.sql.Types.XXX) or CAST(:param AS ...) in SQL");
+    }
+    return new SqlParameterValue(sqlType, null);
+  }
+
+  /**
+   * 按指定 SQL 类型绑定 null，用于无法从 Java 类型推断的情况（枚举、UUID、自定义类型等）。
+   *
+   * @param value 参数值
+   * @param sqlType {@link java.sql.Types} 中的类型
+   * @return 参数值，或带 SQL 类型的 null
+   */
+  public static Object typed(final Object value, final int sqlType) {
+    return value != null ? value : new SqlParameterValue(sqlType, null);
   }
 }

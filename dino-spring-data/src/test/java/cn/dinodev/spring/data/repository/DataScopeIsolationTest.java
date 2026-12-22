@@ -285,18 +285,36 @@ class DataScopeIsolationTest {
           accounts.nativeQuery(sql, NativeParams.of("id", NativeParams.typed("t1", String.class)), String.class));
       assertThrows(IllegalArgumentException.class, () -> NativeParams.of("id"));
       assertThrows(IllegalArgumentException.class, () -> NativeParams.of(1, "x"));
+      assertThrows(IllegalArgumentException.class, () -> NativeParams.typed(null, java.util.UUID.class));
+      assertEquals(java.sql.Types.OTHER, ((org.springframework.jdbc.core.SqlParameterValue)
+          NativeParams.typed(null, java.sql.Types.OTHER)).getSqlType());
       assertEquals(List.of("t2"), accounts.nativeQuery("SELECT id FROM t_account WHERE id = :id",
           Map.of("id", new org.springframework.jdbc.core.SqlParameterValue(java.sql.Types.VARCHAR, "t2")), String.class));
     }
 
     @Test
-    @DisplayName("date 列映射到 java.util.Date 时返回 Timestamp（java.sql.Date 不支持 toInstant）")
+    @DisplayName("java.util.Date 结果：date 列返回 Timestamp（与 Spring JdbcUtils 一致，避免 java.sql.Date 的 toInstant 异常）")
     void dateColumnAsUtilDate() {
       final java.util.Date day = accounts.nativeQueryOne("SELECT CAST('2026-03-03' AS DATE)", null,
           java.util.Date.class).orElseThrow();
       assertEquals(java.sql.Timestamp.class, day.getClass());
       assertEquals(java.time.LocalDate.of(2026, 3, 3),
           day.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate());
+    }
+
+    @Test
+    @DisplayName("非租户仓库的原生 SQL 引用租户表（行级 / 表级 / schema 级）时必须在系统作用域执行")
+    void nonTenantRepositoryReferencingTenantTables() {
+      for (String sql : List.of("SELECT * FROM t_note", "SELECT a.id FROM t_account a JOIN T_NOTE n ON n.id = 1",
+          "SELECT * FROM t_ledger_ta", "SELECT * FROM ta.t_profile", "SELECT * FROM \"t_note\"")) {
+        assertThrows(IllegalStateException.class, () -> accounts.nativeQuery(sql, Map.of(), Map.class), sql);
+      }
+      assertEquals(List.of(), DataScope.runAsSystem("test: native tenant table",
+          () -> accounts.nativeQuery("SELECT id FROM t_note WHERE 1 = 0", Map.of(), Long.class)));
+      account("g1", 1L);
+      assertEquals(List.of("g1"), accounts.nativeQuery("""
+          SELECT id FROM t_account -- t_note
+          WHERE id <> 't_note' /* t_ledger_x */ AND id = :id""", Map.of("id", "g1"), String.class));
     }
 
     @Test

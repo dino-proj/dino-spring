@@ -383,9 +383,16 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   }
 
   private MapSqlParameterSource nativeParams(final String sql, final Map<String, ?> params) {
-    if (meta.getTenantLevel() != cn.dinodev.spring.data.domain.TenantLevel.NOT && !DataScope.isSystem()) {
-      throw new IllegalStateException("Native SQL on tenant entity " + entityType.getName()
-          + " bypasses tenant isolation; run it inside DataScope.runAsSystem(...)");
+    if (!DataScope.isSystem()) {
+      if (meta.getTenantLevel() != cn.dinodev.spring.data.domain.TenantLevel.NOT) {
+        throw new IllegalStateException("Native SQL on tenant entity " + entityType.getName()
+            + " bypasses tenant isolation; run it inside DataScope.runAsSystem(...)");
+      }
+      final String tenantTable = cn.dinodev.spring.data.scope.NativeSqlTenantGuard.findTenantTable(sql);
+      if (tenantTable != null) {
+        throw new IllegalStateException("Native SQL references tenant table " + tenantTable
+            + " and bypasses tenant isolation; run it inside DataScope.runAsSystem(...)");
+      }
     }
     if (log.isDebugEnabled()) {
       log.debug("NATIVE SQL: {}\nPARAMS: {}", sql, params);

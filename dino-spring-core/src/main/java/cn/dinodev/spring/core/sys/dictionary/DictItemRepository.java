@@ -33,7 +33,7 @@ public interface DictItemRepository extends DinoRepository<DictItemEntity, Long>
    * @return 字典项
    */
   default Optional<DictItemEntity> getDictItem(String key, String code) {
-    return findOne(select().eq(column("key"), key).eq(column("item_code"), code));
+    return findFirst(select().eq(column("key"), key).eq(column("item_code"), code));
   }
 
   /**

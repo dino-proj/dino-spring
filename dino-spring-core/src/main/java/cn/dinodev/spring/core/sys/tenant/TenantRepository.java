@@ -23,7 +23,7 @@ public interface TenantRepository extends DinoRepository<TenantEntity, String> {
    * @return 租户
    */
   default Optional<TenantEntity> getByDomain(@Nonnull String domain) {
-    return findOne(select().eq(column("custom_domain"), domain));
+    return findFirst(select().eq(column("custom_domain"), domain));
   }
 
   /**
@@ -33,6 +33,6 @@ public interface TenantRepository extends DinoRepository<TenantEntity, String> {
    * @return 租户
    */
   default Optional<TenantEntity> getByCode(@Nonnull String code) {
-    return findOne(select().eq(column("code"), code));
+    return findFirst(select().eq(column("code"), code));
   }
 }

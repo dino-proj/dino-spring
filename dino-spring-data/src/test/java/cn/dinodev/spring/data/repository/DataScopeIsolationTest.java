@@ -371,16 +371,22 @@ class DataScopeIsolationTest {
     }
 
     @Test
-    @DisplayName("getOne / findOne：取排序后的第一条，无结果为 null / empty；作用域照常生效")
-    void getOneReturnsFirstOrNull() {
+    @DisplayName("findOne / queryOne / getOne 严格唯一（多于一条抛异常），findFirst / queryFirst / getFirst 取第一条")
+    void oneIsStrictFirstTakesFirst() {
       account("o2", 20L);
       account("o1", 10L);
-      assertEquals("o1", accounts.getOne(accounts.select().orderByAsc("id")).getId());
-      assertEquals(Long.valueOf(20L), accounts.getOne(accounts.select().columns("balance").orderByDesc("balance"),
+      final var exception = org.springframework.dao.IncorrectResultSizeDataAccessException.class;
+      assertThrows(exception, () -> accounts.findOne(accounts.select()));
+      assertThrows(exception, () -> accounts.getOne(accounts.select().columns("balance"), Long.class));
+      assertEquals("o1", accounts.getOne(accounts.select().eq("id", "o1")).getId());
+      assertEquals("o1", accounts.getFirst(accounts.select().orderByAsc("id")).getId());
+      assertEquals(Long.valueOf(20L), accounts.getFirst(accounts.select().columns("balance").orderByDesc("balance"),
           Long.class));
       assertNull(accounts.getOne(accounts.select().eq("id", "none")));
+      assertNull(accounts.getFirst(accounts.select().eq("id", "none")));
       assertTrue(accounts.findOne(accounts.select().eq("id", "none")).isEmpty());
-      assertThrows(cn.dinodev.spring.data.scope.MissingTenantException.class, () -> notes.getOne(notes.select()));
+      assertTrue(accounts.findFirst(accounts.select().eq("id", "none")).isEmpty());
+      assertThrows(cn.dinodev.spring.data.scope.MissingTenantException.class, () -> notes.getFirst(notes.select()));
     }
 
     @Test

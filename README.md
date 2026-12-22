@@ -76,7 +76,7 @@ java spring项目maven pom.xml配置如下：
 - **保存语义**：`save` / `saveBatch` 主键为空时插入、否则只更新，没有匹配记录时抛 `IncorrectUpdateSemanticsDataAccessException`；原来的 upsert 行为改用 `saveOrUpdate` / `saveOrUpdateBatch`。`updateById` / `updateBatchById` 同样在没有匹配记录时抛异常。
 - **主键生成**：`@GeneratedValue` 的 String / UUID 主键在插入时为空（null 或空字符串）会自动生成 UUIDv7（时间有序，`IdGenerator` Bean，可替换，`IdGenerator.randomUuid()` 可恢复 v4）；声明 `@GeneratedValue(strategy = IDENTITY)` 则由数据库 DEFAULT 生成并回写。
 - **原生 SQL**：新增 `@NativeQuery` 注解方法；`nativeQuery` 等入口在 SQL 引用了任何租户表时要求 `DataScope.runAsSystem`；新增 `NativeParams`。
-- **查询**：新增 `getOne(sql)` / `getOne(sql, Class)`（可空）；`findOne` / `queryOne` 只从数据库读取一行。
+- **查询**：`findOne` / `queryOne` / `getOne` 改为严格唯一，多于一条抛 `IncorrectResultSizeDataAccessException`（与派生查询、`nativeQueryOne` 一致）；原“取第一条”的语义改用新增的 `findFirst` / `queryFirst` / `getFirst`（只读取一行）。`getOne` / `getFirst` 无结果返回 null。
 - **HTTP**：移除 `RestTemplate` Bean，改用 Spring Boot 的 `RestClient.Builder`。
 - **Jackson**：`ValueCodec` 构造参数、`ScopeRule.toJson` 参数由 `ObjectMapper` 改为 `JsonMapper`。
 - **依赖**：父 POM 不再声明由 Spring Boot 管理的版本（lombok、javadoc 插件、configuration-processor）；druid 改为 `druid-spring-boot-4-starter`；redisson 4.9.0、openhtmltopdf 改为 `io.github.openhtmltopdf` 1.3.2、jave 4.2.0、阿里云短信 5.1.0、腾讯云短信 3.2.72，新增 okhttp 4.12.1 管理；dino-sql-builder 4.1。

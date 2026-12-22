@@ -33,7 +33,7 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @return 用户
    */
   default Optional<T> findUserByMobile(String tenantId, String mobile, UserType userType) {
-    return DataScope.runAsTenant(tenantId, () -> findOne(select().eq(column("mobile"), mobile)
+    return DataScope.runAsTenant(tenantId, () -> findFirst(select().eq(column("mobile"), mobile)
         .eq(COLUMN_TENANT_ID, tenantId).eq(column("user_type"), userType)));
   }
 
@@ -46,7 +46,7 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    */
   default Optional<T> findUserByMobile(String tenantId, String mobile) {
     return DataScope.runAsTenant(tenantId,
-        () -> findOne(select().eq(column("mobile"), mobile).eq(COLUMN_TENANT_ID, tenantId)));
+        () -> findFirst(select().eq(column("mobile"), mobile).eq(COLUMN_TENANT_ID, tenantId)));
   }
 
   /**
@@ -58,7 +58,7 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @return 用户
    */
   default Optional<T> findUserByLoginName(String tenantId, String username, UserType userType) {
-    return DataScope.runAsTenant(tenantId, () -> findOne(select().eq(column("login_name"), username)
+    return DataScope.runAsTenant(tenantId, () -> findFirst(select().eq(column("login_name"), username)
         .eq(COLUMN_TENANT_ID, tenantId).eq(column("user_type"), userType)));
   }
 
@@ -71,7 +71,7 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    */
   default Optional<T> findUserByLoginName(String tenantId, String username) {
     return DataScope.runAsTenant(tenantId,
-        () -> findOne(select().eq(column("login_name"), username).eq(COLUMN_TENANT_ID, tenantId)));
+        () -> findFirst(select().eq(column("login_name"), username).eq(COLUMN_TENANT_ID, tenantId)));
   }
 
   /**

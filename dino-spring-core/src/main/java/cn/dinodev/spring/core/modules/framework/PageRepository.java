@@ -24,7 +24,7 @@ public interface PageRepository extends DinoRepository<PageEntity, Long> {
    */
   default Optional<PageEntity> getOneByTemplateName(String tenantId, String templateName) {
     return DataScope.runAsTenant(tenantId,
-        () -> findOne(select().eq(column("template_name"), templateName)));
+        () -> findFirst(select().eq(column("template_name"), templateName)));
   }
 
   /**

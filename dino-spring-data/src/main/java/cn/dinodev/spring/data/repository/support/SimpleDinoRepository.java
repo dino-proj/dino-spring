@@ -277,17 +277,35 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   }
 
   @Override
+  public Optional<T> findFirst(final SelectSqlBuilder sql) {
+    return queryFirst(sql, entityType);
+  }
+
+  @Override
   public <R> Optional<R> queryOne(final SelectSqlBuilder sql, final Class<R> type) {
+    final List<R> list = queryAtMost(sql, type, 2);
+    if (list.size() > 1) {
+      throw new IncorrectResultSizeDataAccessException(1);
+    }
+    return list.isEmpty() ? Optional.empty() : Optional.ofNullable(list.get(0));
+  }
+
+  @Override
+  public <R> Optional<R> queryFirst(final SelectSqlBuilder sql, final Class<R> type) {
+    final List<R> list = queryAtMost(sql, type, 1);
+    return list.isEmpty() ? Optional.empty() : Optional.ofNullable(list.get(0));
+  }
+
+  private <R> List<R> queryAtMost(final SelectSqlBuilder sql, final Class<R> type, final int maxRows) {
     final SqlFragment fragment = build(sql);
     final Object[] args = params(fragment);
-    // 只需要第一行：maxRows=1 由驱动 / 数据库截断，不改写 SQL，也不修改调用方的构建器
-    final List<R> list = ctx.jdbc().query(con -> {
+    // maxRows 由驱动 / 数据库截断，不改写 SQL，也不修改调用方的构建器
+    return ctx.jdbc().query(con -> {
       final PreparedStatement ps = con.prepareStatement(fragment.sql());
-      ps.setMaxRows(1);
+      ps.setMaxRows(maxRows);
       bind(ps, args);
       return ps;
     }, ctx.rowMappers().forType(type));
-    return list.isEmpty() ? Optional.empty() : Optional.ofNullable(list.get(0));
   }
 
   @Override

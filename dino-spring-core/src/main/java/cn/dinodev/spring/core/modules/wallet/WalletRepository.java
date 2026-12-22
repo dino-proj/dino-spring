@@ -34,6 +34,6 @@ public interface WalletRepository
    * @return 钱包
    */
   default Optional<WalletEntity> findByOwnerId(String ownerId, String walletType) {
-    return findOne(select().eq(column("owner_id"), ownerId).eq(column("type"), walletType));
+    return findFirst(select().eq(column("owner_id"), ownerId).eq(column("type"), walletType));
   }
 }

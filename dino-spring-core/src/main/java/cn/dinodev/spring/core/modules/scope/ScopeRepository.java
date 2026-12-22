@@ -22,6 +22,6 @@ public interface ScopeRepository extends DinoRepository<ScopeEntity, Long> {
    * @return id
    */
   default Optional<Long> getByRuleHash(String hash) {
-    return queryOne(select().column(column("id")).eq(column("rule_hash"), hash), Long.class);
+    return queryFirst(select().column(column("id")).eq(column("rule_hash"), hash), Long.class);
   }
 }

@@ -105,6 +105,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - `dino-spring-core` 的 `RepositoryWiringTest` 保证所有仓库可生成代理（含派生查询解析）、所有实体可解析元数据；新增仓库/实体后必须通过。
 - 真实数据库测试按环境变量启用，未设置时跳过：
   - `DINO_IT_PG_URL` / `DINO_IT_PG_PASSWORD`：dino-spring-data 的全部数据层测试改用 PostgreSQL（`dino-data-test-pg.sql`），dino-spring-core 运行 `CorePostgresIntegrationTest`（按实体元数据建表）。
+  - `DINO_IT_MINIO_URL`（可选 `DINO_IT_MINIO_ACCESS_KEY` / `DINO_IT_MINIO_SECRET_KEY`）：dino-spring-core 的 `MinioOssServiceIntegrationTest`，任意 S3 兼容服务均可（如 RustFS）。
   - sql-builder 的 `DatabaseExecutionTest` 另支持 `DINO_IT_MYSQL_URL`、`DINO_IT_MARIADB_URL`。
 
 ## 8. 代理工作守则

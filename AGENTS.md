@@ -89,7 +89,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - Jackson 3 的 mapper 不可变、异常为非受检 `JacksonException`：需要变体用 `mapper.rebuild()...build()` 并缓存，不要每次请求复制；原来 `catch (IOException)` 处理解析失败的地方要改为捕获 `JacksonException`。
 - Lombok `@Jacksonized` 依赖根目录 `lombok.config` 的 `lombok.jacksonized.jacksonVersion += 3`，下游项目也需要同样配置。
 - 上下文（租户/用户/作用域）是普通 `ThreadLocal`，**不继承**到新线程；异步统一经 `TaskDecorator`（`ContextPropagation::wrap`）或手动 `DataScope.wrap(...)`。新增线程本地状态时在 `ContextPropagation` 注册 Propagator。
-- HTTP 调用用 `RestClient`（`RestTemplate` 已废弃，框架不再提供其 Bean）。注意 Boot 自动配置的 `RestClient.Builder` 使用框架的 SNAKE_CASE `JsonMapper`；调用第三方接口需要默认（驼峰）JSON 时用 `RestClient.builder()` 自行构建。
+- HTTP 调用用 `RestClient`（`RestTemplate` 已废弃，框架不再提供其 Bean）；从 RestTemplate 迁移且要求请求完全一致（URI 编码、Accept、空体 Content-Length、异常消息）时用 `core/http/RestTemplateStyleClient`（同名方法，替换字段类型即可）。注意 Boot 自动配置的 `RestClient.Builder` 使用框架的 SNAKE_CASE `JsonMapper`；调用第三方接口需要默认（驼峰）JSON 时用 `RestClient.builder()` 自行构建。
 - 支持 `spring.threads.virtual.enabled=true`（JDK 25 已无 `synchronized` pinning）；并发上限由 Hikari 连接池决定。框架代码不要用方法级 `synchronized` 保护 IO，不要自建线程池绕过 `TaskDecorator`。
 - 空值注解用 JSpecify（`org.jspecify.annotations`），不要用已废弃的 `org.springframework.lang.*`。
 - 框架默认配置放在 `DinoDefaultPropertiesEnvironmentPostProcessor`（优先级最低，应用可覆盖），不要写进下游项目的 yml。

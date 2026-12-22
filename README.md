@@ -25,7 +25,7 @@ Dino Spring用于快速构建前后端分离应用，支持微服务，多租户
 - **Spring Framework:** 7.1
 - **Spring Boot:** 4.2.1
 - **Jackson:** 3（`tools.jackson`），使用 `@Jacksonized` 时需在 `lombok.config` 中加入 `lombok.jacksonized.jacksonVersion += 3`
-- **HTTP 客户端:** 框架不再提供 `RestTemplate` Bean（Spring 7.1 起废弃）；使用 `spring-boot-starter-restclient` 的 `RestClient.Builder`，超时用 `spring.http.clients.connect-timeout / read-timeout` 配置
+- **HTTP 客户端:** 框架不再提供 `RestTemplate` Bean（Spring 7.1 起废弃）；使用 `spring-boot-starter-restclient` 的 `RestClient.Builder`，超时用 `spring.http.clients.connect-timeout / read-timeout` 配置；从 RestTemplate 迁移可用行为一致的 `RestTemplateStyleClient`
 
 ## ✨ 内置模块
 

@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.auth.Permission;
 import cn.dinodev.spring.auth.session.AuthInfoProvider;
@@ -57,7 +57,7 @@ public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSess
   private UserServiceProvider userServiceProvider;
 
   @Autowired
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
 
   @Autowired
   private DinoContext context;

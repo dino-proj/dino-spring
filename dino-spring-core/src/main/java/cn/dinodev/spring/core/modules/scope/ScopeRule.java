@@ -5,7 +5,7 @@ package cn.dinodev.spring.core.modules.scope;
 
 import java.io.Serializable;
 
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  *
@@ -20,7 +20,7 @@ public interface ScopeRule extends Serializable {
    * @param objectMapper
    * @return
    */
-  String toJson(ObjectMapper objectMapper);
+  String toJson(JsonMapper objectMapper);
 
   /**
    * 计算规则的Hash值

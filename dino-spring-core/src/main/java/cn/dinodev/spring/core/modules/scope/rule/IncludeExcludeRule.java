@@ -8,7 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.google.gson.Gson;
 
 import org.apache.commons.codec.digest.DigestUtils;
@@ -31,7 +31,7 @@ public class IncludeExcludeRule<T extends Serializable & Comparable<T>> implemen
   private List<T> exclude;
 
   @Override
-  public String toJson(ObjectMapper objectMapper) {
+  public String toJson(JsonMapper objectMapper) {
     if (Objects.nonNull(include)) {
       Collections.sort(include);
     }

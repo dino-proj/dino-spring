@@ -6,7 +6,7 @@ package cn.dinodev.spring.core.modules.framework;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.response.Status;
@@ -32,7 +32,7 @@ public class PageService extends ServiceBase<PageEntity, Long> {
   private TemplateService templateService;
 
   @Autowired
-  ObjectMapper objectMapper;
+  JsonMapper objectMapper;
 
   @Override
   public DinoRepository<PageEntity, Long> repository() {

@@ -16,7 +16,7 @@ import org.springframework.core.convert.TypeDescriptor;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JavaType;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.data.meta.ColumnMeta;
 import cn.dinodev.spring.data.meta.ConvertibleTypes;
@@ -36,7 +36,7 @@ import cn.dinodev.spring.data.meta.EntityMeta;
  */
 public class ValueCodec {
 
-  private final ObjectMapper objectMapper;
+  private final JsonMapper objectMapper;
   private final ConversionService conversionService;
   private final JsonParameterMode jsonMode;
   private final Map<Type, JavaType> javaTypes = new ConcurrentHashMap<>();
@@ -46,7 +46,7 @@ public class ValueCodec {
    * @param conversionService 类型转换
    * @param jsonMode JSON 参数绑定方式
    */
-  public ValueCodec(final ObjectMapper objectMapper, final ConversionService conversionService,
+  public ValueCodec(final JsonMapper objectMapper, final ConversionService conversionService,
       final JsonParameterMode jsonMode) {
     this.objectMapper = objectMapper;
     this.conversionService = conversionService;

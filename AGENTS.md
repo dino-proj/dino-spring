@@ -58,6 +58,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 租户来源：请求中 `TenantSupportInterceptor` 从 `/{tenant_id}` 写入 `DinoContext`；没有租户时访问租户实体抛 `MissingTenantException`。
 - 显式切换：`DataScope.runAsTenant(tenantId, ...)`；跨租户：`DataScope.runAsSystem("原因", ...)`（行级租户不过滤，插入保留实体自带租户）；异步：`DataScope.wrap(...)`，已注册 `TaskDecorator`。
 - **不要**在业务代码里手写 `eq("tenant_id", ...)` 代替作用域；需要按参数指定租户时用 `runAsTenant`。
+- JOIN / FROM / 子查询引入的其他租户表也要受限（`ScopedSqlGuard` 在执行前扫描渲染后的 SQL，未受限即抛异常）：优先连接 `selectFrom(Other.class, null)` 子查询；同租户的表关联可在 ON 中写 `o.tenant_id = t.tenant_id`（这是手写 `tenant_id` 的唯一例外）。条件写在 `OR` 中、或外连接 ON 中约束保留侧的表均无效。
 - 注意链式 API 与派生查询的空集合语义：`in(col, 空集合)` 为恒假 `1 = 0`；"为空表示不过滤"的场景用 `inIfNotEmpty`。
 
 ### 实体映射
@@ -81,6 +82,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 同一功能的 Entity / Vo / Service / Repository / ControllerBase 放在同一包；实现类仅在需要时放 `impl/`。
 - 命名：`*Entity`（继承 `EntityBase<K>` 或 `TenantRowEntityBase<K>`）、`*Vo`、`*Service`、`*Repository`、`*ControllerBase`（接口 + default 方法实现端点）。
 - Controller 只有一套（`CrudControllerBase`、`ListControllerBase`、`ExistsControllerBase`、`CategoryControllerBase`）；租户接口挂在 `/{tenant_id}/...` 路径下即可，OpenAPI 的 `tenant_id` 参数自动补充，数据隔离由作用域保证。
+- 依赖一律构造注入：`@RequiredArgsConstructor` + `private final`；参数需要 `@Lazy` / `@Qualifier` / `@Nullable` 时写显式构造函数（Lombok 默认不把这些注解复制到参数上）。不要用 `@Autowired` 字段。
 - 分页使用 `cn.dinodev.spring.commons.page.*`，不要引入 `org.springframework.data.domain.*`。
 - 文件头：`// Copyright 2024 dinosdev.cn.` + `// SPDX-License-Identifier: Apache-2.0`；2 空格缩进；公开 API 写中文 Javadoc。
 
@@ -99,15 +101,18 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 ## 6. 认证
 
 - token 解析在 `dino-spring-core` 的 `security/DinoAuthSessionResolver`：优先 `Authorization: Bearer <princ>;<token>`，其次自定义头部（`dino.spring.security.auth-header-name`，默认 `D-auth-token`）；`bearer-enabled: false` 可关闭 Bearer。
+- 租户用户的会话绑定租户（`AuthSession.getBoundTenantId()`），由 `TenantSupportInterceptor` 与路径中的 `tenant_id` 比对。
+- token 入库有明文与 `sha256:` 摘要两种格式（`TokenSecrets`），密码有历史 HMAC-SHA1 与 `pbkdf2-sha256$` 两种（`PasswordHashes`）：必须同时兼容，带前缀的值不能与请求中的值直接比较；按 token 查询用 `TokenService.findByToken`，不要直接 `eq("token", ...)`。新格式默认不写入（滚动发布时旧节点不识别）。
+- 控制器内自调用不经过权限切面，需要校验时用 `ControllerProxies.of(this)`。
 - 响应加密（`dino.spring.response.encrypt`）默认关闭，开启时必须配置 16/24/32 字节的 `aes-key`。
 
 ## 7. 测试约定
 
 - 数据层隔离测试：`dino-spring-data/src/test`，H2（`MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE`），方言固定为 `PostgreSQLDialect`，表结构在 `dino-data-test.sql`。
-- 涉及租户、逻辑删除、执行路径的改动，必须在 `DataScopeIsolationTest` 补充会失败的用例（跨租户读/改/删、无上下文、OR 绕过、withDeleted）。
+- 涉及租户、逻辑删除、执行路径的改动，必须在 `DataScopeIsolationTest` 补充会失败的用例（跨租户读/改/删、无上下文、OR 绕过、JOIN 引入、withDeleted）。
 - `dino-spring-core` 的 `RepositoryWiringTest` 保证所有仓库可生成代理（含派生查询解析）、所有实体可解析元数据；新增仓库/实体后必须通过。
 - 真实数据库测试按环境变量启用，未设置时跳过：
-  - `DINO_IT_PG_URL` / `DINO_IT_PG_PASSWORD`：dino-spring-data 的全部数据层测试改用 PostgreSQL（`dino-data-test-pg.sql`），dino-spring-core 运行 `CorePostgresIntegrationTest`（按实体元数据建表）。
+  - `DINO_IT_PG_URL` / `DINO_IT_PG_PASSWORD`：dino-spring-data 的全部数据层测试改用 PostgreSQL（`dino-data-test-pg.sql`），dino-spring-core 运行 `CorePostgresIntegrationTest`（按实体元数据建表，会先 `DROP` 同名表，只能指向一次性的数据库）。
   - `DINO_IT_MINIO_URL`（可选 `DINO_IT_MINIO_ACCESS_KEY` / `DINO_IT_MINIO_SECRET_KEY`）：dino-spring-core 的 `MinioOssServiceIntegrationTest`，任意 S3 兼容服务均可（如 RustFS）。
   - sql-builder 的 `DatabaseExecutionTest` 另支持 `DINO_IT_MYSQL_URL`、`DINO_IT_MARIADB_URL`。
 

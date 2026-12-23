@@ -77,6 +77,15 @@ java spring项目maven pom.xml配置如下：
 - **主键生成**：`@GeneratedValue` 的 String / UUID 主键在插入时为空（null 或空字符串）会自动生成 UUIDv7（时间有序，`IdGenerator` Bean，可替换，`IdGenerator.randomUuid()` 可恢复 v4）；声明 `@GeneratedValue(strategy = IDENTITY)` 则由数据库 DEFAULT 生成并回写。
 - **原生 SQL**：新增 `@NativeQuery` 注解方法；`nativeQuery` 等入口在 SQL 引用了任何租户表时要求 `DataScope.runAsSystem`；新增 `NativeParams`。
 - **查询**：`findOne` / `queryOne` / `getOne` 改为严格唯一，多于一条抛 `IncorrectResultSizeDataAccessException`（与派生查询、`nativeQueryOne` 一致）；原“取第一条”的语义改用新增的 `findFirst` / `queryFirst` / `getFirst`（只读取一行）。`getOne` / `getFirst` 无结果返回 null。
+- **租户隔离**：
+  - 仓库构建器通过 JOIN / FROM / 子查询引入的租户表必须各自受限，否则抛 `IllegalStateException`：行级租户表需要 `别名.tenant_id = 当前租户`（或与已受限表的 `tenant_id` 相等），表级 / schema 级必须是当前租户的物理表。推荐连接子查询 `selectFrom(Other.class, null)`；确需跨租户时用 `DataScope.runAsSystem`。
+  - 租户用户访问其他租户的 `/{tenant_id}/...` 路径返回无权限；`AuthSession` 新增 `getBoundTenantId()`（默认 null，不限制）。
+- **Token**：新签发的 token / refresh token 改为 256 位随机值，已签发的继续有效。`dino.spring.module.login.token.store-hashed=true` 时以 SHA-256 摘要入库（默认 false），已有明文在下次校验时转换，有效期不变；开启前须满足：所有节点已升级，且直接按 `token` 列查询的代码已改用 `TokenService.findByToken`。
+- **密码**：历史哈希（HMAC-SHA1）继续可用；新增加盐慢哈希 `PasswordHashes.encode`。所有节点升级后，覆盖 `UserService.upgradePasswordHash` 即可在用户登录时逐步升级。
+- **权限**：`CrudControllerBase` 的 `status` 接口把逻辑删除实体设为 `deleted` 时按 `dels` 处理，除 `:execute` 外还需要 `:delete` 权限；`@CheckPermission` 不再要求 `@CheckResource`；未登录一律拒绝；`@CheckIgnore` 可同时忽略多种检查。
+- **短信验证码**：同一手机号默认 60 秒内只能发送一次（`dino.spring.module.sms.captcha.send-interval`，0 为不限制），错误 5 次失效（`max-attempts`），验证成功后立即失效。
+- **构造注入**：框架内的 Bean 全部由字段注入改为构造注入。继承 `SmsServiceBase`、`TokenService`、`WebMvcConfig` 等框架类，或自行 `new DinoAuthSessionResolver(...)` / `new TenantSupportInterceptor(...)` 的代码，需要改为传入依赖。
+- **其他修复**：`Versioned` 实体插入时版本为空则置 0；异步任务在事务提交后才启动；`DictionaryService` 的字典树新增 / 更新与属性绑定已实现；钱包账单写入失败时回滚余额，不再重试。
 - **HTTP**：移除 `RestTemplate` Bean，改用 Spring Boot 的 `RestClient.Builder`。
 - **Jackson**：`ValueCodec` 构造参数、`ScopeRule.toJson` 参数由 `ObjectMapper` 改为 `JsonMapper`。
 - **依赖**：父 POM 不再声明由 Spring Boot 管理的版本（lombok、javadoc 插件、configuration-processor）；druid 改为 `druid-spring-boot-4-starter`；redisson 4.9.0、openhtmltopdf 改为 `io.github.openhtmltopdf` 1.3.2、jave 4.2.0、阿里云短信 5.1.0、腾讯云短信 3.2.72，新增 okhttp 4.12.1 管理；dino-sql-builder 4.1。

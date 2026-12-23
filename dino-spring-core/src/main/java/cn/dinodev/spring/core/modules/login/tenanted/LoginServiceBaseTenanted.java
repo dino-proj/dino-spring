@@ -4,7 +4,6 @@
 package cn.dinodev.spring.core.modules.login.tenanted;
 
 import java.io.Serializable;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -17,6 +16,7 @@ import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.commons.utils.TypeUtils;
 import cn.dinodev.spring.commons.utils.ValidateUtil;
 import cn.dinodev.spring.core.entity.Code;
+import cn.dinodev.spring.core.modules.login.LoginUtils;
 import cn.dinodev.spring.core.modules.login.config.LoginModuleProperties;
 import cn.dinodev.spring.core.modules.sms.SmsCaptchaService;
 import cn.dinodev.spring.core.sys.token.TokenPrincaple;
@@ -141,10 +141,7 @@ public interface LoginServiceBaseTenanted<U extends User<K>, K extends Serializa
    * @return
    */
   default boolean verifyUserPassword(U user, String password) {
-    var signToken = this.tokenService().siginParams(user.getSecretKey(),
-        Map.of("username", user.getLoginName(), "password", password));
-
-    return user.getPasswordHash().equalsIgnoreCase(signToken);
+    return LoginUtils.verifyUserPassword(user, password, this.userService());
   }
 
   /**

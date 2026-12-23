@@ -84,7 +84,6 @@ public class HtmlToPdfMessageConverter extends AbstractHttpMessageConverter<PdfF
 
   private void rendeAndOutput(PdfFromHtmlModel model, OutputStream outputStream) throws IOException {
     PdfRendererBuilder builder = new PdfRendererBuilder();
-    builder.useFastMode();
 
     builder.withProducer(model.getProducer());
 

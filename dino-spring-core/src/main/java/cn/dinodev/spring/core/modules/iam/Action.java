@@ -5,12 +5,13 @@ package cn.dinodev.spring.core.modules.iam;
 
 import java.io.Serializable;
 
-import lombok.extern.jackson.Jacksonized;
 import cn.dinodev.spring.commons.data.ValueLabel;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  *
@@ -20,7 +21,8 @@ import lombok.Data;
 
 @Data
 @Builder
-@Jacksonized
+@NoArgsConstructor
+@AllArgsConstructor
 public class Action implements ValueLabel<String>, Serializable {
 
   @Schema(description = "权限：如user:create，多个操作用逗号分隔，如user:create,update")

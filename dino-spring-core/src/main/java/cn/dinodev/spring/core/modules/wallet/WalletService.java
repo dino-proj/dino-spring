@@ -3,13 +3,11 @@ package cn.dinodev.spring.core.modules.wallet;
 import java.time.Duration;
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import cn.dinodev.spring.commons.page.Page;
 import cn.dinodev.spring.commons.page.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import cn.dinodev.spring.commons.exception.BusinessException;
 import cn.dinodev.spring.commons.promise.Promise;
 import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.utils.Assert;
@@ -18,6 +16,8 @@ import cn.dinodev.spring.core.entity.Code;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
 import cn.dinodev.spring.data.repository.DinoRepository;
 
+import lombok.RequiredArgsConstructor;
+
 /**
  *
  * @author Cody Lu
@@ -25,16 +25,15 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  */
 
 @Service
+@RequiredArgsConstructor
 public class WalletService
     extends ServiceBase<WalletEntity, Long> {
 
   private final Duration nap = Duration.ofMillis(100);
 
-  @Autowired
-  private WalletRepository walletRepository;
+  private final WalletRepository walletRepository;
 
-  @Autowired
-  private WalletBillRepository walletBillRepository;
+  private final WalletBillRepository walletBillRepository;
 
   @Override
   public DinoRepository<WalletEntity, Long> repository() {
@@ -128,7 +127,7 @@ public class WalletService
       } else {
         return false;
       }
-    }, Boolean::valueOf, 5, nap, BusinessException.class);
+    }, Boolean::valueOf, 5, nap, RuntimeException.class);
 
     return ret.getOrElse(false);
   }
@@ -165,7 +164,7 @@ public class WalletService
       } else {
         return false;
       }
-    }, Boolean::valueOf, 5, nap, BusinessException.class);
+    }, Boolean::valueOf, 5, nap, RuntimeException.class);
     return ret.getOrElse(false);
   }
 

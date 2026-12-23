@@ -19,6 +19,7 @@ import org.apache.commons.collections4.IteratorUtils;
 import org.apache.commons.collections4.iterators.LazyIteratorChain;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import com.qcloud.cos.COSClient;
 import com.qcloud.cos.ClientConfig;
@@ -133,7 +134,7 @@ public class TencentOssService implements OssService {
     listObjectsRequest.setBucketName(bucketName);
     // prefix表示列出的object的key以prefix开始
     if (StringUtils.isNotBlank(dir)) {
-      listObjectsRequest.setPrefix(StringUtils.appendIfMissing(dir, "/", "/"));
+      listObjectsRequest.setPrefix(Strings.CS.appendIfMissing(dir, "/", "/"));
     }
     // deliter表示分隔符, 设置为/表示列出当前目录下的object, 设置为空表示列出所有的object
     listObjectsRequest.setDelimiter("/");

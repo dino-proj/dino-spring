@@ -14,12 +14,16 @@ import cn.dinodev.spring.auth.session.AuthInfoProvider;
 import cn.dinodev.spring.auth.session.AuthSession;
 import cn.dinodev.spring.auth.session.AuthSessionResolver;
 import cn.dinodev.spring.auth.session.DefaultAuthSessionOpenFilter;
+import cn.dinodev.spring.commons.context.DinoContext;
+import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.core.security.config.SecurityProperties;
+import cn.dinodev.spring.core.sys.tenant.TenantService;
+import cn.dinodev.spring.core.sys.token.TokenService;
+import cn.dinodev.spring.core.sys.user.UserServiceProvider;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -29,6 +33,8 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import lombok.extern.slf4j.Slf4j;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  *
@@ -94,20 +100,23 @@ public class DinoAuthAutoConfig {
 
   @ConditionalOnMissingBean(AuthInfoProvider.class)
   @Bean
-  DinoAuthInfoProvider authInfoProvider() {
-    return new DinoAuthInfoProvider();
+  DinoAuthInfoProvider authInfoProvider(UserServiceProvider userServiceProvider) {
+    return new DinoAuthInfoProvider(userServiceProvider);
   }
 
   @ConditionalOnMissingBean(AuthSessionResolver.class)
   @Bean
-  DinoAuthSessionResolver authSessionHttpResolver(SecurityProperties securityProperties) {
-    return new DinoAuthSessionResolver(securityProperties.getAuthHeaderName(), securityProperties.isBearerEnabled());
+  DinoAuthSessionResolver authSessionHttpResolver(SecurityProperties securityProperties, TokenService tokenService,
+      TenantService tenantService, UserServiceProvider userServiceProvider, JsonMapper objectMapper, DinoContext context,
+      AuthInfoProvider<User<?>> authzInfoProvider) {
+    return new DinoAuthSessionResolver(securityProperties.getAuthHeaderName(), securityProperties.isBearerEnabled(),
+        tokenService, tenantService, userServiceProvider, objectMapper, context, authzInfoProvider);
   }
 
   @ConditionalOnMissingBean(DefaultAuthSessionOpenFilter.class)
   @Bean
   DefaultAuthSessionOpenFilter authSessionOpenFilter(SecurityProperties securityProperties,
-      @Autowired ObjectProvider<AuthSessionResolver<?>> sessionResolverProvider) {
+      ObjectProvider<AuthSessionResolver<?>> sessionResolverProvider) {
     var filter = new DefaultAuthSessionOpenFilter(sessionResolverProvider.orderedStream().collect(Collectors.toList()));
     // 添加白名单，在白名单里的请求不会打开session
     var whiltes = new ArrayList<>(securityProperties.getWhiteList());

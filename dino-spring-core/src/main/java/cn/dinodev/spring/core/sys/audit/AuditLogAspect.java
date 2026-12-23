@@ -21,7 +21,6 @@ import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.utils.AsyncWorker;
 import cn.dinodev.spring.commons.utils.IpUtils;
 import cn.dinodev.spring.core.annotion.AuditLog;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.stereotype.Component;
@@ -32,6 +31,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import com.google.gson.Gson;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -43,18 +43,16 @@ import lombok.extern.slf4j.Slf4j;
 @Aspect
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class AuditLogAspect {
 
   private static final Gson GSON = new Gson();
 
-  @Autowired
-  private AsyncWorker asyncWorker;
+  private final AsyncWorker asyncWorker;
 
-  @Autowired
-  private AuditLogService auditLogService;
+  private final AuditLogService auditLogService;
 
-  @Autowired
-  private DinoContext dinoAppContext;
+  private final DinoContext dinoAppContext;
 
   private static int maxLength = 1000;
 

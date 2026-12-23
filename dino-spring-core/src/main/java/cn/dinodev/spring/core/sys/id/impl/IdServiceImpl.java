@@ -5,12 +5,13 @@ package cn.dinodev.spring.core.sys.id.impl;
 
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import cn.dinodev.spring.data.domain.IdService;
 import cn.dinodev.sql.dialect.Dialect;
+
+import lombok.RequiredArgsConstructor;
 
 /**
  *
@@ -18,13 +19,12 @@ import cn.dinodev.sql.dialect.Dialect;
  */
 
 @Service
+@RequiredArgsConstructor
 public class IdServiceImpl implements IdService {
 
-  @Autowired
-  JdbcTemplate jdbcTemplate;
+  final JdbcTemplate jdbcTemplate;
 
-  @Autowired
-  Dialect dialect;
+  final Dialect dialect;
 
   @Override
   public Long genId() {

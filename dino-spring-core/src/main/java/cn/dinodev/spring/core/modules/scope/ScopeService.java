@@ -6,12 +6,13 @@ package cn.dinodev.spring.core.modules.scope;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import cn.dinodev.spring.core.modules.scope.ScopeRuleMatcher.HIT;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
 import cn.dinodev.spring.data.repository.DinoRepository;
+
+import lombok.RequiredArgsConstructor;
 
 /**
  *
@@ -20,10 +21,10 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  */
 
 @Service
+@RequiredArgsConstructor
 public class ScopeService extends ServiceBase<ScopeEntity, Long> {
 
-  @Autowired
-  private ScopeRepository scopeRepository;
+  private final ScopeRepository scopeRepository;
 
   /**
    * 保存规则，并返回规则ID

@@ -6,6 +6,7 @@ package cn.dinodev.spring.core.it;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,15 +29,19 @@ import cn.dinodev.spring.core.flyway.migration.V2_2__DinoSpringCore;
 import cn.dinodev.spring.core.it.Fixtures.ItCategory;
 import cn.dinodev.spring.core.it.Fixtures.ItCategoryService;
 import cn.dinodev.spring.core.it.Fixtures.ItConfigService;
+import cn.dinodev.spring.core.annotion.BindDict.DictFilds;
 import cn.dinodev.spring.core.modules.appclient.AppClientRepository;
 import cn.dinodev.spring.core.modules.iam.ActionGroupRepository;
 import cn.dinodev.spring.core.modules.iam.IamService;
 import cn.dinodev.spring.core.modules.iam.RoleEntity;
 import cn.dinodev.spring.core.modules.iam.RoleRepository;
+import cn.dinodev.spring.core.modules.login.config.LoginModuleProperties;
 import cn.dinodev.spring.core.modules.wallet.WalletBillEntity;
 import cn.dinodev.spring.core.modules.wallet.WalletService;
 import cn.dinodev.spring.core.sys.dictionary.DictItemEntity;
 import cn.dinodev.spring.core.sys.dictionary.DictItemRepository;
+import cn.dinodev.spring.core.sys.dictionary.DictItemVO;
+import cn.dinodev.spring.core.sys.dictionary.DictionaryVO;
 import cn.dinodev.spring.core.sys.dictionary.DictionaryService;
 import cn.dinodev.spring.core.sys.tenant.TenantEntity;
 import cn.dinodev.spring.core.sys.tenant.TenantRepository;
@@ -57,6 +62,8 @@ class CorePostgresIntegrationTest {
 
   @Autowired
   private TokenService tokenService;
+  @Autowired
+  private LoginModuleProperties loginModuleProperties;
   @Autowired
   private TokenRepository tokenRepository;
   @Autowired
@@ -129,6 +136,47 @@ class CorePostgresIntegrationTest {
     assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM sys_token WHERE user_id = 'u1'", Long.class));
     tokenService.clearLoginToken(platform);
     assertEquals(0, DataScope.runAsSystem("it", () -> tokenRepository.count()));
+  }
+
+  @Test
+  @DisplayName("Token：历史明文 token 继续有效；开启摘要入库后校验时转换且不延长有效期，摘要本身不能当作 token")
+  void tokenStorageCompatibility() {
+    jdbc.update("DELETE FROM sys_token");
+    final var ta = princ("ta", "u2");
+    final String id = tokenService.generateTokenId(ta);
+    final String plain = "0123456789abcdef0123456789abcdef01234567";
+    jdbc.update("INSERT INTO sys_token (id, tenant_id, user_id, user_type, token, refresh_token, expires_in, "
+        + "refresh_expires_in, status, create_at, update_at) VALUES (?, 'ta', 'u2', 'admin', ?, ?, 3600, 7200, 'ok', "
+        + "now(), now() - interval '10 minutes')", id, plain, "ref" + plain);
+    final var before = jdbc.queryForObject("SELECT update_at FROM sys_token WHERE id = ?", java.sql.Timestamp.class, id);
+    assertTrue(tokenService.checkLoginToken(ta, plain.toUpperCase(java.util.Locale.ROOT)));
+    assertEquals(plain, jdbc.queryForObject("SELECT token FROM sys_token WHERE id = ?", String.class, id));
+
+    loginModuleProperties.getToken().setStoreHashed(true);
+    try {
+      assertTrue(tokenService.checkLoginToken(ta, plain));
+      final String stored = jdbc.queryForObject("SELECT token FROM sys_token WHERE id = ?", String.class, id);
+      assertTrue(stored.startsWith("sha256:"), stored);
+      assertEquals(before.getTime(), jdbc.queryForObject("SELECT update_at FROM sys_token WHERE id = ?",
+          java.sql.Timestamp.class, id).getTime(), "expiry unchanged");
+      assertTrue(tokenService.checkLoginToken(ta, plain));
+      assertFalse(tokenService.checkLoginToken(ta, stored), "leaked digest is not a token");
+      assertTrue(tokenService.findByToken(stored, "admin").isEmpty());
+      assertEquals("u2", tokenService.findByToken(plain, "admin").orElseThrow().getUserId());
+      assertTrue(tokenService.findByToken(plain, "other").isEmpty());
+
+      final var refreshed = tokenService.refreshLoginToken(ta, "secret", "ref" + plain).orElseThrow();
+      assertEquals(64, refreshed.getToken().length(), "response carries the plain token");
+      assertTrue(tokenService.checkLoginToken(ta, refreshed.getToken()));
+      assertFalse(tokenService.checkLoginToken(ta, plain));
+      tokenService.clearUserTokenExcept("u2", "admin", refreshed.getToken());
+      loginModuleProperties.getToken().setStoreHashed(false);
+      assertTrue(tokenService.checkLoginToken(ta, refreshed.getToken()), "digest still accepted after switching back");
+    } finally {
+      loginModuleProperties.getToken().setStoreHashed(false);
+    }
+    jdbc.update("UPDATE sys_token SET update_at = now() - interval '3 hours'");
+    assertTrue(tokenService.findByToken(plain, "admin").isEmpty());
   }
 
   @Test
@@ -228,6 +276,65 @@ class CorePostgresIntegrationTest {
     assertEquals("tenant", jdbc.queryForObject("SELECT DISTINCT scope FROM it_config", String.class));
     assertEquals("dino2", configService.getProperty("app.name", Scope.DEFAULT.TENANT, null).getValue());
     assertEquals(2, configService.getGroupProperties("app", Scope.DEFAULT.TENANT, null).size());
+  }
+
+  private static DictItemVO dictItem(final String code, final String label) {
+    final var item = new DictItemVO();
+    item.setItemCode(code);
+    item.setItemLabel(label);
+    item.setOrderNum(code.charAt(0) - 'a');
+    return item;
+  }
+
+  @Test
+  @DisplayName("字典：连同字典项新增、按 item_code 同步、改 key、属性绑定")
+  void dictionaryTree() {
+    jdbc.update("DELETE FROM sys_dictionary; DELETE FROM sys_dictionary_item");
+    final var dict = new DictionaryVO();
+    dict.setKey("color");
+    dict.setDescription("颜色");
+    dict.setEditable(true);
+    dict.setItems(List.of(dictItem("a", "红"), dictItem("b", "绿")));
+    DataScope.runAsTenant("tb", () -> assertTrue(dictionaryService.addDictTree(dict)));
+    DataScope.runAsTenant("ta", () -> {
+      assertTrue(dictionaryService.createDictAndChildren(dict));
+      assertThrows(RuntimeException.class, () -> dictionaryService.createDictAndChildren(dict), "duplicate key");
+      final Long idOfA = dictItemRepository.getDictItem("color", "a").orElseThrow().getId();
+
+      final var change = new DictionaryVO();
+      change.setId(dict.getId());
+      change.setKey("colour");
+      change.setItems(List.of(dictItem("a", "赤"), dictItem("c", "蓝")));
+      assertTrue(dictionaryService.updateDictAndChildren(change));
+      final var items = dictionaryService.getKeyValueList("colour");
+      assertEquals(List.of("赤", "蓝"), items.stream().map(DictItemEntity::getItemLabel).toList());
+      assertEquals(idOfA, items.get(0).getId(), "existing item is updated in place");
+      assertTrue(dictionaryService.getKeyValueList("color").isEmpty());
+      final var stored = dictionaryService.getById(dict.getId());
+      assertEquals("颜色", stored.getDescription(), "null fields are kept");
+      assertTrue(stored.isEditable());
+
+      change.setItems(List.of(dictItem("a", "x"), dictItem("a", "y")));
+      assertThrows(RuntimeException.class, () -> dictionaryService.updateDictAndChildren(change), "duplicate code");
+      assertEquals("赤", dictionaryService.getKeyValueList("colour").get(0).getItemLabel(), "rolled back");
+      change.setItems(null);
+      assertTrue(dictionaryService.updateDictAndChildren(change));
+      assertEquals(2, dictionaryService.getKeyValueList("colour").size());
+
+      final var known = new DictItemVO();
+      known.setItemCode("c");
+      final var unknown = new DictItemVO();
+      unknown.setItemCode("z");
+      dictionaryService.bindItemProperty(List.of(known, unknown), "colour", DictFilds.VALUE, "itemCode", "itemLabel");
+      assertEquals("蓝", known.getItemLabel());
+      assertNull(unknown.getItemLabel());
+      dictionaryService.bindItemProperty(List.of(known), "colour", DictFilds.NAME, DictItemVO::getItemCode,
+          DictItemVO::setItemIcon);
+      assertEquals("c", known.getItemIcon());
+      change.setId(-1L);
+      assertFalse(dictionaryService.updateDictAndChildren(change));
+    });
+    DataScope.runAsTenant("tb", () -> assertEquals(2, dictionaryService.getKeyValueList("color").size()));
   }
 
   @Test

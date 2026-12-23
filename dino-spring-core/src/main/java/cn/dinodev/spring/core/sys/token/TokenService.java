@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.codec.digest.HmacAlgorithms;
 import org.apache.commons.codec.digest.HmacUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -29,6 +29,7 @@ import cn.dinodev.spring.core.service.impl.ServiceBase;
 import cn.dinodev.spring.data.repository.DinoRepository;
 import cn.dinodev.spring.data.scope.DataScope;
 import cn.dinodev.sql.builder.SelectSqlBuilder;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -39,19 +40,16 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class TokenService extends ServiceBase<TokenEntity, String> {
 
-  @Autowired
-  private JsonMapper objectMapper;
+  private final JsonMapper objectMapper;
 
-  @Autowired
-  private LoginModuleProperties loginModuleProperties;
+  private final LoginModuleProperties loginModuleProperties;
 
-  @Autowired
-  private SecurityProperties securityProperties;
+  private final SecurityProperties securityProperties;
 
-  @Autowired
-  private TokenRepository tokenRepository;
+  private final TokenRepository tokenRepository;
 
 
   @Override
@@ -63,18 +61,21 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
    * 生成登录Token
    *
    * @param princ 用户信息
+   * @param secretKey 用户密钥，Token 为随机值，不再由密钥推导，仅为兼容保留
    * @return
    */
   public Token genLoginToken(TokenPrincaple princ, String secretKey) {
-    return inTokenScope(princ, () -> doGenLoginToken(princ, secretKey));
+    return inTokenScope(princ, () -> doGenLoginToken(princ));
   }
 
-  private Token doGenLoginToken(TokenPrincaple princ, String secretKey) {
+  private Token doGenLoginToken(TokenPrincaple princ) {
     Optional<TokenEntity> dbOptional = this.repository().findById(this.generateTokenId(princ));
     TokenEntity token = new TokenEntity();
     long time = System.currentTimeMillis();
-    token.setToken(this.generateToken(princ, secretKey, time));
-    token.setRefreshToken(this.generateRefreshToken(princ, secretKey, time));
+    var accessToken = TokenSecrets.generate();
+    var refreshToken = TokenSecrets.generate();
+    token.setToken(this.toStored(accessToken));
+    token.setRefreshToken(this.toStored(refreshToken));
     token.setExpiresIn(this.loginModuleProperties.getToken().getLoginTokenExpiresIn().toSeconds());
     token.setRefreshExpiresIn(this.loginModuleProperties.getToken().getRefreshTokenExpiresIn().toSeconds());
     token.setTenantId(princ.getTenantId());
@@ -91,6 +92,8 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
     }
 
     var tokenResult = this.projection(Token.class, token);
+    tokenResult.setToken(accessToken);
+    tokenResult.setRefreshToken(refreshToken);
     tokenResult.setPrinc(Base64.getUrlEncoder().encodeToString(this.objectMapper.writeValueAsBytes(princ)));
     tokenResult.setAuthHeaderName(this.securityProperties.getAuthHeaderName());
     return tokenResult;
@@ -130,10 +133,11 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
     }
     var existingToken = tokenEntity.get();
     // 已过期
-    if (existingToken.getUpdateAt().getTime() + existingToken.getExpiresIn() * 1000 < System.currentTimeMillis()) {
-      return Boolean.FALSE;
+    if (isExpired(existingToken, existingToken.getExpiresIn()) || !TokenSecrets.matches(existingToken.getToken(), token)) {
+      return false;
     }
-    return existingToken.getToken().equalsIgnoreCase(token);
+    this.migrateToHashed(princ, existingToken);
+    return true;
   }
 
   /**
@@ -152,11 +156,10 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
     }
     var existingToken = tokenEntity.get();
     // 已过期
-    if (existingToken.getUpdateAt().getTime() + existingToken.getRefreshExpiresIn() * 1000 < System
-        .currentTimeMillis()) {
+    if (isExpired(existingToken, existingToken.getRefreshExpiresIn())) {
       return Optional.empty();
     }
-    if (!existingToken.getRefreshToken().equalsIgnoreCase(refreshToken)) {
+    if (!TokenSecrets.matches(existingToken.getRefreshToken(), refreshToken)) {
       return Optional.empty();
     }
 
@@ -186,49 +189,51 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
         .hmacHex(idBuilder.toString().getBytes(StandardCharsets.UTF_8));
   }
 
-  /**
-   * 生成登录Token
-   *
-   * @param princ     用户信息
-   * @param secretKey 秘钥
-   * @param authAt    时间戳
-   * @return
-   */
-  private String generateToken(TokenPrincaple princ, String secretKey, long authAt) {
-    return this.calculateToken(princ, secretKey, authAt,
-        this.loginModuleProperties.getToken().getLoginTokenExpiresIn().toMillis());
+  private String toStored(String token) {
+    return this.loginModuleProperties.getToken().isStoreHashed() ? TokenSecrets.hash(token) : token;
+  }
 
+  /** 将明文入库的历史 token 转为摘要；过期时间按 updateAt 计算，因此保持不变。 */
+  private void migrateToHashed(TokenPrincaple princ, TokenEntity entity) {
+    if (!this.loginModuleProperties.getToken().isStoreHashed() || TokenSecrets.isHashed(entity.getToken())) {
+      return;
+    }
+    try {
+      inTokenScope(princ, () -> {
+        var sql = this.tokenRepository.update().set("token", TokenSecrets.hash(entity.getToken()))
+            .set("update_at", entity.getUpdateAt()).eq("id", entity.getId()).eq("token", entity.getToken());
+        if (StringUtils.isNotEmpty(entity.getRefreshToken()) && !TokenSecrets.isHashed(entity.getRefreshToken())) {
+          sql.set("refresh_token", TokenSecrets.hash(entity.getRefreshToken()));
+        }
+        return this.tokenRepository.execute(sql);
+      });
+    } catch (DataAccessException e) {
+      log.warn("convert token {} to hashed form failed", entity.getId(), e);
+    }
   }
 
   /**
-   * 生成refresh token
+   * 根据访问 Token 查找未过期的记录，兼容明文与摘要两种入库格式。
    *
-   * @param princ
-   * @param secretKey
-   * @param authAt
-   * @return
+   * <p>有当前租户时只在该租户内查找，否则跨租户查找，调用方需自行核对返回的租户。
+   *
+   * @param token 请求中的 Token（不含 princ 部分）
+   * @param userType 用户类型
+   * @return Token 记录，不存在或已过期时为空
    */
-  private String generateRefreshToken(TokenPrincaple princ, String secretKey, long authAt) {
-    return this.calculateToken(princ, StringUtils.reverse(secretKey), authAt,
-        this.loginModuleProperties.getToken().getRefreshTokenExpiresIn().toMillis());
+  public Optional<TokenEntity> findByToken(String token, String userType) {
+    if (StringUtils.isBlank(token) || TokenSecrets.isHashed(token)) {
+      return Optional.empty();
+    }
+    Supplier<Optional<TokenEntity>> query = () -> this.tokenRepository.findFirst(this.tokenRepository.select()
+        .in("token", List.of(token, TokenSecrets.hash(token))).eq("user_type", userType));
+    var found = DataScope.currentTenantId().isPresent() ? query.get()
+        : DataScope.runAsSystem("find token record", query);
+    return found.filter(entity -> !isExpired(entity, entity.getExpiresIn()));
   }
 
-  /**
-   * 计算Token信息
-   *
-   * @param princ
-   * @param secretKey
-   * @param authAt
-   * @param siginTtlMs
-   * @return
-   */
-  private String calculateToken(TokenPrincaple princ, String secretKey, long authAt, long siginTtlMs) {
-    var params = List.of("tenant=" + princ.getTenantId(), "utype=" + princ.getUserType(), "plt=" + princ.getPlt(),
-        "expiresIn=" + siginTtlMs, "authAt=" + authAt);
-
-    var oriStr = params.stream().sorted().collect(Collectors.joining("&"));
-    return new HmacUtils(HmacAlgorithms.HMAC_SHA_1, secretKey).hmacHex(oriStr);
-
+  private static boolean isExpired(TokenEntity entity, long expiresInSeconds) {
+    return entity.getUpdateAt().getTime() + expiresInSeconds * 1000 < System.currentTimeMillis();
   }
 
   /**
@@ -239,7 +244,8 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
         .collect(Collectors.joining("&"));
     String hmacSha1Hex = new HmacUtils(HmacAlgorithms.HMAC_SHA_1, secretKey).hmacHex(oriStr);
     if (log.isDebugEnabled()) {
-      log.debug("sign check: str={}, sha1={}", oriStr, hmacSha1Hex);
+      // 参数可能包含密码，只记录参数名
+      log.debug("sign check: params={}", params.keySet());
     }
     return hmacSha1Hex;
   }
@@ -289,7 +295,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
     }
     var hmacSha1Hex = this.siginParams(secretKey, params);
 
-    return hmacSha1Hex.equalsIgnoreCase(siginToken);
+    return TokenSecrets.constantTimeEquals(hmacSha1Hex, siginToken);
   }
 
   /**
@@ -315,7 +321,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
     DataScope.runAsSystem("clear other tokens of a user", () -> {
       SelectSqlBuilder sqlBuilder = tokenRepository.select().eq("user_id", userId).eq("user_type", userType);
       List<TokenEntity> list = tokenRepository.list(sqlBuilder);
-      list.stream().filter(t -> !t.getToken().equalsIgnoreCase(exceptToken))
+      list.stream().filter(t -> !TokenSecrets.matches(t.getToken(), exceptToken))
           .forEach(t -> tokenRepository.deleteById(t.getId()));
     });
   }

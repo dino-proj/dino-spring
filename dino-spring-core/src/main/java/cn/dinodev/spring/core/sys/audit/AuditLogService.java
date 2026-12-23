@@ -5,8 +5,9 @@ package cn.dinodev.spring.core.sys.audit;
 
 import cn.dinodev.spring.core.service.impl.ServiceBase;
 import cn.dinodev.spring.data.repository.DinoRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import lombok.RequiredArgsConstructor;
 
 /**
  *
@@ -14,10 +15,10 @@ import org.springframework.stereotype.Service;
  */
 
 @Service
+@RequiredArgsConstructor
 public class AuditLogService extends ServiceBase<AuditLogEntity, Long> {
 
-  @Autowired
-  private AuditLogRepository auditLogRepository;
+  private final AuditLogRepository auditLogRepository;
 
   @Override
   public DinoRepository<AuditLogEntity, Long> repository() {

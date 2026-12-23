@@ -8,8 +8,9 @@ import java.util.List;
 import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
 import cn.dinodev.spring.data.repository.DinoRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import lombok.RequiredArgsConstructor;
 
 /**
  * 应用客户端服务类
@@ -17,10 +18,10 @@ import org.springframework.stereotype.Service;
  */
 
 @Service
+@RequiredArgsConstructor
 public class AppClientService extends ServiceBase<AppClientEntity, String> {
 
-  @Autowired
-  private AppClientRepository appClientRepository;
+  private final AppClientRepository appClientRepository;
 
   /**
    * 查找应用客户端绑定的租户列表

@@ -13,11 +13,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
-
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
 
 import cn.dinodev.spring.auth.Permission;
 import cn.dinodev.spring.auth.session.AuthInfoProvider;
@@ -37,6 +33,8 @@ import cn.dinodev.spring.core.sys.user.UserServiceProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  *
@@ -47,23 +45,17 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSession> {
 
-  @Autowired
-  private TokenService tokenService;
+  private final TokenService tokenService;
 
-  @Autowired
-  private TenantService tenantService;
+  private final TenantService tenantService;
 
-  @Autowired
-  private UserServiceProvider userServiceProvider;
+  private final UserServiceProvider userServiceProvider;
 
-  @Autowired
-  private JsonMapper objectMapper;
+  private final JsonMapper objectMapper;
 
-  @Autowired
-  private DinoContext context;
+  private final DinoContext context;
 
-  @Autowired
-  private AuthInfoProvider<User<?>> authzInfoProvider;
+  private final AuthInfoProvider<User<?>> authzInfoProvider;
 
   /** 标准认证头部的 Bearer 前缀。 */
   private static final String BEARER_PREFIX = "Bearer ";
@@ -74,23 +66,28 @@ public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSess
   private final boolean bearerEnabled;
 
   /**
-   * 构造认证会话解析器（同时接受 Authorization: Bearer）
-   *
-   * @param authHeader 认证请求http-header头名称
-   */
-  public DinoAuthSessionResolver(String authHeader) {
-    this(authHeader, true);
-  }
-
-  /**
    * 构造认证会话解析器
    *
    * @param authHeader 自定义认证头部名称
    * @param bearerEnabled 是否接受标准的 {@code Authorization: Bearer <token>}（优先于自定义头部）
+   * @param tokenService Token 服务
+   * @param tenantService 租户服务
+   * @param userServiceProvider 用户服务
+   * @param objectMapper 解析 princ 的 JsonMapper
+   * @param context 请求上下文
+   * @param authzInfoProvider 权限信息
    */
-  public DinoAuthSessionResolver(String authHeader, boolean bearerEnabled) {
+  public DinoAuthSessionResolver(String authHeader, boolean bearerEnabled, TokenService tokenService,
+      TenantService tenantService, UserServiceProvider userServiceProvider, JsonMapper objectMapper, DinoContext context,
+      AuthInfoProvider<User<?>> authzInfoProvider) {
     this.authHeader = authHeader;
     this.bearerEnabled = bearerEnabled;
+    this.tokenService = tokenService;
+    this.tenantService = tenantService;
+    this.userServiceProvider = userServiceProvider;
+    this.objectMapper = objectMapper;
+    this.context = context;
+    this.authzInfoProvider = authzInfoProvider;
   }
 
   /**
@@ -141,23 +138,21 @@ public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSess
       var user = userService.getUserById(userType, princ.getUserId()).orElse(null);
       Assert.notNull(user, Status.CODE.FAIL_USER_NOT_EXIST);
 
-      this.context.currentUser(user);
-
-      var urlTenant = this.context.currentTenant();
-
       if (StringUtils.isNotBlank(princ.getTenantId())) {
         // 检查租户是否存在
         var tenant = this.tenantService.findTenantById(princ.getTenantId());
         Assert.notNull(tenant, "tenant[id={}] not found", princ.getTenantId());
-        // 检查当前租户是否跟URL中的租户一致
-        if (userType.isTenantUser() && Objects.nonNull(urlTenant)) {
-          Assert.state(tenant.getId().equals(urlTenant.getId()), "tenant[id={}] not match",
-              princ.getTenantId());
-        }
       }
+      // URL 中的租户在 MVC 拦截器中才解析，由 TenantSupportInterceptor 与此处绑定的租户比对
+      var boundTenantId = userType.isTenantUser()
+          ? StringUtils.firstNonBlank(princ.getTenantId(), user.getTenantId())
+          : null;
       // 用tokenId作为sessionId
       var sessionId = this.tokenService.generateTokenId(princ);
-      return new DinoAuthSession(sessionId, user, this.authzInfoProvider);
+      var session = new DinoAuthSession(sessionId, user, this.authzInfoProvider, boundTenantId);
+      // 全部校验通过后才写入线程上下文，避免失败的请求把用户遗留在线程中
+      this.context.currentUser(user);
+      return session;
     } catch (JacksonException e) {
       log.error("error occured while create AuthSession from[{}]", prinStr, e);
       return null;
@@ -187,12 +182,26 @@ public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSess
 
     private final Supplier<Set<String>> roles;
 
+    private final String boundTenantId;
+
     /**
      * @param user
      */
     public DinoAuthSession(String sessionId, User<?> user, AuthInfoProvider<User<?>> authInfoService) {
+      this(sessionId, user, authInfoService, null);
+    }
+
+    /**
+     * @param sessionId 会话 ID
+     * @param user 用户
+     * @param authInfoService 权限信息
+     * @param boundTenantId 绑定的租户，不限制时为 null
+     */
+    public DinoAuthSession(String sessionId, User<?> user, AuthInfoProvider<User<?>> authInfoService,
+        String boundTenantId) {
       this.sessionId = sessionId;
       this.user = user;
+      this.boundTenantId = boundTenantId;
       this.permissions = Suppliers.<List<Permission>>lazy(
           () -> {
             var perms = authInfoService.getPermissions(user);
@@ -208,6 +217,11 @@ public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSess
     @Override
     public String getSessionId() {
       return this.sessionId;
+    }
+
+    @Override
+    public String getBoundTenantId() {
+      return this.boundTenantId;
     }
 
     @Override

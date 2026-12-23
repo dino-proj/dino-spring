@@ -56,4 +56,15 @@ public interface DictItemRepository extends DinoRepository<DictItemEntity, Long>
   default int deleteDictItems(String key) {
     return deleteWhere(w -> w.eq(column("key"), key));
   }
+
+  /**
+   * 修改字典 key 时，同步修改其所有字典项
+   *
+   * @param oldKey 原字典 key
+   * @param newKey 新字典 key
+   * @return 修改条数
+   */
+  default int renameKey(String oldKey, String newKey) {
+    return execute(update().set(column("key"), newKey).eq(column("key"), oldKey));
+  }
 }

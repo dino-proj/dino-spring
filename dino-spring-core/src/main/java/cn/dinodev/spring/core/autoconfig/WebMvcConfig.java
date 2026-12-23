@@ -8,13 +8,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.BufferedImageHttpMessageConverter;
-import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverters;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.validation.Validator;
@@ -29,18 +29,20 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-
-import tools.jackson.databind.json.JsonMapper;
-
+import cn.dinodev.spring.auth.DinoAuth;
 import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.context.DinoContext;
+import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.sys.Tenant;
+import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.commons.utils.TypeUtils;
 import cn.dinodev.spring.core.pdf.HtmlToPdfMessageConverter;
 import cn.dinodev.spring.core.sys.tenant.TenantService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  *
@@ -56,8 +58,15 @@ public class WebMvcConfig implements WebMvcConfigurer, ApplicationContextAware {
 
   private ApplicationContext applicationContext;
 
-  @Autowired(required = false)
-  HtmlToPdfMessageConverter htmlToPdfMessageConverter;
+  @Nullable
+  private final HtmlToPdfMessageConverter htmlToPdfMessageConverter;
+
+  /**
+   * @param htmlToPdfMessageConverter HTML 转 PDF 的转换器，未启用时为 null
+   */
+  public WebMvcConfig(@Nullable HtmlToPdfMessageConverter htmlToPdfMessageConverter) {
+    this.htmlToPdfMessageConverter = htmlToPdfMessageConverter;
+  }
 
   private CorsConfiguration buildConfig() {
     CorsConfiguration corsConfiguration = new CorsConfiguration();
@@ -112,14 +121,8 @@ public class WebMvcConfig implements WebMvcConfigurer, ApplicationContextAware {
       log.info("--->> mvc: add HtmlToPdfMessageConverter");
       builder.addCustomConverter(this.htmlToPdfMessageConverter);
     }
-  }
-
-  @Override
-  public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
-    WebMvcConfigurer.super.extendMessageConverters(converters);
     log.info("--->> mvc: add Image converter");
-    // 添加图片转换器
-    converters.add(new BufferedImageHttpMessageConverter());
+    builder.addCustomConverter(new BufferedImageHttpMessageConverter());
   }
 
   @Override
@@ -137,20 +140,21 @@ public class WebMvcConfig implements WebMvcConfigurer, ApplicationContextAware {
    */
   @Bean
   public TenantSupportInterceptor tenantSupportInterceptor() {
-    return new TenantSupportInterceptor();
+    return new TenantSupportInterceptor(this.applicationContext.getBean(DinoContext.class),
+        this.applicationContext.getBean(TenantService.class));
   }
 
   /**
    * 租户支持拦截器，用于处理请求中的租户信息并设置到上下文中
    */
+  @RequiredArgsConstructor
   public static class TenantSupportInterceptor implements HandlerInterceptor {
 
     private static final String TENANT_VAR_NAME = "tenant_id";
-    @Autowired
-    private DinoContext dinoContext;
 
-    @Autowired
-    private TenantService tenantService;
+    private final DinoContext dinoContext;
+
+    private final TenantService tenantService;
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex)
@@ -171,7 +175,12 @@ public class WebMvcConfig implements WebMvcConfigurer, ApplicationContextAware {
       Map<String, String> uriTemplateVars = TypeUtils.cast(request.getAttribute(
           HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE));
       if (Objects.nonNull(uriTemplateVars) && uriTemplateVars.containsKey(TENANT_VAR_NAME)) {
-        var tenant = this.tenantService.getById(uriTemplateVars.get(TENANT_VAR_NAME));
+        var tenantId = uriTemplateVars.get(TENANT_VAR_NAME);
+        var session = DinoAuth.getAuthSession();
+        if (session != null && StringUtils.isNotBlank(session.getBoundTenantId())) {
+          Assert.isTrue(session.getBoundTenantId().equals(tenantId), Status.CODE.FAIL_NO_PERMISSION);
+        }
+        var tenant = this.tenantService.getById(tenantId);
 
         this.dinoContext.currentTenant(this.tenantService.projection(Tenant.class, tenant));
       }

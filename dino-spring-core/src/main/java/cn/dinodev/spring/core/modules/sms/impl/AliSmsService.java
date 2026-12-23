@@ -8,9 +8,10 @@ import java.util.Collection;
 import java.util.HashMap;
 
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import cn.dinodev.spring.core.modules.sms.config.SmsModuleProperties;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import com.aliyun.dysmsapi20170525.Client;
@@ -29,10 +30,19 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @ConditionalOnProperty(prefix = SmsModuleProperties.PREFIX, name = "vendor", havingValue = "ali")
 public class AliSmsService extends SmsServiceBase {
-  @Autowired
-  private SmsModuleProperties smsModuleProperties;
 
   private static final Gson GSON = new Gson();
+
+  private final SmsModuleProperties smsModuleProperties;
+
+  /**
+   * @param captchaRedisTemplate 保存验证码的 Redis，未配置时为 null
+   * @param smsModuleProperties 短信配置
+   */
+  public AliSmsService(@Nullable StringRedisTemplate captchaRedisTemplate, SmsModuleProperties smsModuleProperties) {
+    super(captchaRedisTemplate, smsModuleProperties);
+    this.smsModuleProperties = smsModuleProperties;
+  }
 
   @Override
   public Collection<String> sendTemplateSms(Collection<String> mobiles, String templateId,

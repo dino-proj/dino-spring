@@ -15,17 +15,18 @@ import cn.dinodev.spring.auth.support.AllPermission;
 import cn.dinodev.spring.auth.support.WildcardPermission;
 import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.core.sys.user.UserServiceProvider;
-import org.springframework.beans.factory.annotation.Autowired;
+
+import lombok.RequiredArgsConstructor;
 
 /**
  *
  * @author Cody Lu
  * @date 2022-04-17 20:11:02
  */
+@RequiredArgsConstructor
 public class DinoAuthInfoProvider implements AuthInfoProvider<User<?>> {
 
-  @Autowired
-  private UserServiceProvider userServiceProvider;
+  private final UserServiceProvider userServiceProvider;
 
   @Override
   public Collection<Permission> getPermissions(User<?> subject) {

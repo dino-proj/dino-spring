@@ -8,14 +8,17 @@ import java.io.Serializable;
 import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.core.sys.token.TokenPrincaple;
 import cn.dinodev.spring.core.sys.token.TokenService;
+import cn.dinodev.spring.core.sys.user.PasswordHashes;
 import cn.dinodev.spring.core.sys.user.UserService;
 import lombok.experimental.UtilityClass;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 登录相关的工具方法
  *
  * @author Cody Lu
  */
+@Slf4j
 @UtilityClass
 public final class LoginUtils {
 
@@ -48,5 +51,32 @@ public final class LoginUtils {
     auth.setAuthToken(tokenService.genLoginToken(princ, user.getSecretKey()));
     userService.onLogin(user.getUserType(), String.valueOf(user.getId()));
     return auth;
+  }
+
+  /**
+   * 验证用户密码（兼容历史格式），验证通过且仍是历史格式时触发 {@link UserService#upgradePasswordHash}
+   *
+   * @param <U> 用户类型
+   * @param <K> 用户ID类型
+   * @param user 用户
+   * @param password 密码
+   * @param userService 用户服务
+   * @return 是否验证通过
+   */
+  public static <U extends User<K>, K extends Serializable> boolean verifyUserPassword(U user, String password,
+      UserService<U, K> userService) {
+    if (!PasswordHashes.verify(user, password)) {
+      return false;
+    }
+    if (PasswordHashes.needsUpgrade(user.getPasswordHash())) {
+      try {
+        userService.upgradePasswordHash(user.getUserType(), String.valueOf(user.getId()),
+            () -> PasswordHashes.encode(password));
+      } catch (RuntimeException e) {
+        // 升级失败不影响本次登录，下次登录会再次尝试
+        log.warn("upgrade password hash failed, user={}", user.getId(), e);
+      }
+    }
+    return true;
   }
 }

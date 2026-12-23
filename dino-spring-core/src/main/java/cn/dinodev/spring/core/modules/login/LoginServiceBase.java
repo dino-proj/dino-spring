@@ -4,7 +4,6 @@
 package cn.dinodev.spring.core.modules.login;
 
 import java.io.Serializable;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -152,10 +151,7 @@ public interface LoginServiceBase<U extends User<K>, K extends Serializable> {
    * @return
    */
   default boolean verifyUserPassword(U user, String password) {
-    var signToken = this.tokenService().siginParams(user.getSecretKey(),
-        Map.of("username", user.getLoginName(), "password", password));
-
-    return user.getPasswordHash().equalsIgnoreCase(signToken);
+    return LoginUtils.verifyUserPassword(user, password, this.userService());
   }
 
   /**

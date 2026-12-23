@@ -12,4 +12,10 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  */
 
 public interface DictionaryRepository extends DinoRepository<DictionaryEntity, Long> {
+
+  /**
+   * @param key 字典 key
+   * @return 是否存在
+   */
+  boolean existsByKey(String key);
 }

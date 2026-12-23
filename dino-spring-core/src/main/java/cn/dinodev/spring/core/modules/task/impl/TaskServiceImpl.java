@@ -9,6 +9,7 @@ import java.util.function.Predicate;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
+import cn.dinodev.spring.commons.context.ContextPropagation;
 import cn.dinodev.spring.commons.utils.AsyncWorker;
 import cn.dinodev.spring.commons.utils.TaskObserver;
 import cn.dinodev.spring.core.entity.Code;
@@ -19,28 +20,29 @@ import cn.dinodev.spring.core.modules.task.TaskVo;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
 import cn.dinodev.spring.data.repository.DinoRepository;
 import cn.dinodev.spring.data.domain.IdService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  *
  * @author Cody Lu
  */
 
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements TaskService {
 
-  @Autowired
-  private TaskRepository taskRepository;
+  private final TaskRepository taskRepository;
 
-  @Autowired
-  private IdService idService;
+  private final IdService idService;
 
-  @Autowired
-  private AsyncWorker asyncWorker;
+  private final AsyncWorker asyncWorker;
 
   @Override
   public DinoRepository<TaskEntity, String> repository() {
@@ -90,20 +92,32 @@ public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements 
   private void startTask(TaskEntity taskEntity, Duration timeout, Predicate<TaskObserver> task) {
     var taskObserver = new TaskObserverImpl(taskEntity.getId(), timeout);
 
-    asyncWorker.exec(() -> {
-      taskObserver.updateStatus(TaskObserver.TaskStatus.RUNNING);
-      try {
-        boolean ret = task.test(taskObserver);
-        if (ret) {
-          taskObserver.updateStatus(TaskObserver.TaskStatus.SUCCEED);
-        } else {
-          taskObserver.updateStatus(TaskObserver.TaskStatus.FAILED);
-        }
-      } catch (RuntimeException e) {
-        taskObserver.setMsg(e.getMessage());
-        taskObserver.updateStatus(TaskObserver.TaskStatus.FAILED);
+    // 在调用时捕获上下文：事务提交后 DataScope 等作用域可能已经退出
+    var job = ContextPropagation.wrap(() -> execute(taskObserver, task));
+    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+      asyncWorker.exec(job);
+      return;
+    }
+    // 任务记录提交后其他线程才可见；事务回滚则不执行
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+      @Override
+      public void afterCommit() {
+        asyncWorker.exec(job);
       }
     });
+  }
+
+  private void execute(TaskObserver taskObserver, Predicate<TaskObserver> task) {
+    try {
+      taskObserver.updateStatus(TaskObserver.TaskStatus.RUNNING);
+      taskObserver.updateStatus(task.test(taskObserver) ? TaskObserver.TaskStatus.SUCCEED
+          : TaskObserver.TaskStatus.FAILED);
+    } catch (RuntimeException e) {
+      log.error("task {} failed", taskObserver.getId(), e);
+      // 先更新状态：错误信息可能超过列长度而保存失败
+      taskObserver.updateStatus(TaskObserver.TaskStatus.FAILED);
+      taskObserver.setMsg(e.getMessage());
+    }
   }
 
   @Override
@@ -125,7 +139,7 @@ public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements 
     @Nonnull
     private final String taskId;
 
-    @Nonnull
+    @Nullable
     private final Duration timeout;
 
     private final Long startAt = System.currentTimeMillis();

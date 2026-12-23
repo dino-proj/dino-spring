@@ -20,6 +20,8 @@ import cn.dinodev.spring.core.service.CustomQuery;
 import cn.dinodev.spring.core.service.Service;
 import cn.dinodev.spring.core.vo.VoBase;
 import cn.dinodev.spring.data.domain.EntityBase;
+import cn.dinodev.spring.data.domain.LogicalDelete;
+import cn.dinodev.spring.data.meta.EntityMeta;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -181,7 +183,7 @@ public interface CrudControllerBase<S extends Service<E, K>, E extends EntityBas
   }
 
   /**
-   * 状态设置
+   * 状态设置。逻辑删除的实体设置为 {@code deleted} 等同于删除，按 {@link #dels} 处理并校验其权限
    * @param ids 要设置状态的Entity对象的ID
    * @param status 要设置的状态
    * @return
@@ -191,6 +193,10 @@ public interface CrudControllerBase<S extends Service<E, K>, E extends EntityBas
   @Transactional(rollbackFor = Exception.class)
   @CheckPermission(Operations.EXECUTE)
   default Response<Boolean> status(@RequestParam List<K> ids, @RequestParam String status) {
+    if (EntityMeta.STATUS_DELETED.equals(status) && LogicalDelete.class.isAssignableFrom(this.entityClass())) {
+      // 自调用不经过代理，权限注解不生效，因此通过容器中的代理对象调用
+      return ControllerProxies.of(this).dels(ids);
+    }
     this.service().updateStatusByIds(ids, status);
     return Response.success(true);
   }

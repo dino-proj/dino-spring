@@ -12,9 +12,9 @@ import cn.dinodev.spring.core.modules.iam.ActionGroupEntity;
 import cn.dinodev.spring.core.modules.iam.ActionGroupRepository;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -26,10 +26,10 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 @Slf4j
 @SuppressWarnings("PMD.ClassNamingConventions")
+@RequiredArgsConstructor
 public class V2_2__DinoSpringCore extends BaseJavaMigration {
 
-  @Autowired
-  private ActionGroupRepository actionGroupRepository;
+  private final ActionGroupRepository actionGroupRepository;
 
   @Override
   public void migrate(Context context) throws Exception {

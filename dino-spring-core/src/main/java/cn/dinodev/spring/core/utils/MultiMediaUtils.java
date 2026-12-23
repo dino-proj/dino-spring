@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.drew.imaging.FileType;
@@ -256,7 +257,7 @@ public class MultiMediaUtils {
    * @return
    */
   public static boolean isImageMime(String mime) {
-    return StringUtils.startsWith(mime, "image/");
+    return Strings.CS.startsWith(mime, "image/");
   }
 
   /**
@@ -265,7 +266,7 @@ public class MultiMediaUtils {
    * @return
    */
   public static boolean isVideoMime(String mime) {
-    return StringUtils.startsWith(mime, "video/");
+    return Strings.CS.startsWith(mime, "video/");
   }
 
   /**
@@ -274,7 +275,7 @@ public class MultiMediaUtils {
    * @return
    */
   public static boolean isAudioMime(String mime) {
-    return StringUtils.startsWith(mime, "audio/");
+    return Strings.CS.startsWith(mime, "audio/");
   }
 
   /**
@@ -283,7 +284,7 @@ public class MultiMediaUtils {
    * @return
    */
   public static boolean isMultiMediaMime(String mime) {
-    return StringUtils.startsWithAny(mime, "audio/", "video/", "image/");
+    return Strings.CS.startsWithAny(mime, "audio/", "video/", "image/");
   }
 
   /**

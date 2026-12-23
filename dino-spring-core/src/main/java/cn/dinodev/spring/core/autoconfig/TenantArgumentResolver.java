@@ -5,13 +5,14 @@ package cn.dinodev.spring.core.autoconfig;
 
 import java.util.Optional;
 
-import cn.dinodev.spring.commons.context.ContextHelper;
-import cn.dinodev.spring.commons.sys.Tenant;
 import org.springframework.core.MethodParameter;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+
+import cn.dinodev.spring.commons.context.ContextHelper;
+import cn.dinodev.spring.commons.sys.Tenant;
 
 /**
  *
@@ -31,7 +32,7 @@ public class TenantArgumentResolver implements HandlerMethodArgumentResolver {
   public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
       NativeWebRequest webRequest, WebDataBinderFactory binderFactory) throws Exception {
 
-    var tenant = ContextHelper.currentUser();
+    var tenant = ContextHelper.currentTenant();
     if (tenant != null && !parameter.getParameterType().isInstance(tenant)) {
       throw new IllegalStateException(
           "Current tenant is not of type [" + parameter.getParameterType().getName() + "]: " + tenant);

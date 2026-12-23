@@ -32,7 +32,7 @@ public class SmsModuleProperties {
    * 验证码配置
    */
   @NestedConfigurationProperty
-  private CaptchaProperties captcha;
+  private CaptchaProperties captcha = new CaptchaProperties();
 
   /**
    * 阿里云短信配置
@@ -64,6 +64,17 @@ public class SmsModuleProperties {
      */
     @DurationUnit(ChronoUnit.SECONDS)
     private Duration expire = Duration.ofMinutes(5);
+
+    /**
+     * 同一手机号两次发送的最小间隔，默认60秒，0表示不限制
+     */
+    @DurationUnit(ChronoUnit.SECONDS)
+    private Duration sendInterval = Duration.ofSeconds(60);
+
+    /**
+     * 一个验证码允许的最大错误次数，达到后验证码失效，默认5次
+     */
+    private int maxAttempts = 5;
 
     /**
      * 验证码模版ID

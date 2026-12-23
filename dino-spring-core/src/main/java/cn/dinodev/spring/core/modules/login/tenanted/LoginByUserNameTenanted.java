@@ -4,7 +4,6 @@
 package cn.dinodev.spring.core.modules.login.tenanted;
 
 import java.io.Serializable;
-import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +17,7 @@ import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.core.annotion.param.ParamTenant;
 import cn.dinodev.spring.core.modules.login.LoginAuth;
+import cn.dinodev.spring.core.modules.login.LoginUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
@@ -83,10 +83,7 @@ public interface LoginByUserNameTenanted<U extends User<K>, K extends Serializab
    * @return 是否验证通过
    */
   default boolean verifyUserPassword(U user, String password) {
-    var signToken = this.tokenService().siginParams(user.getSecretKey(),
-        Map.of("username", user.getLoginName(), "password", password));
-
-    return user.getPasswordHash().equalsIgnoreCase(signToken);
+    return LoginUtils.verifyUserPassword(user, password, this.userService());
   }
 
   /**

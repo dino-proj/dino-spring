@@ -8,7 +8,7 @@ import java.util.Map;
 
 import jakarta.annotation.Nonnull;
 
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import cn.dinodev.spring.commons.Scope;
 import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
@@ -49,7 +49,7 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
    */
   public Map<String, Property> getGroupProperties(String group, @Nonnull final Scope scope, String scopeValue) {
     final Map<String, Property> props = new HashMap<>(8);
-    group = StringUtils.appendIfMissing(group, ".", ".");
+    group = Strings.CS.appendIfMissing(group, ".", ".");
     var config = configRepository().queryMapPropertiesByGroupInScope(ContextHelper.currentTenantId(), group,
         scope.lowerScopes(true));
     config.forEach((k, v) -> props.put(k, this.projection(Property.class, v)));

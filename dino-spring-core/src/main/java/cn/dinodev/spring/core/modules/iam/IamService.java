@@ -8,27 +8,26 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import cn.dinodev.spring.commons.page.Page;
 import cn.dinodev.spring.commons.page.PageRequest;
 import org.springframework.stereotype.Service;
 
 import cn.dinodev.sql.builder.SelectSqlBuilder;
 
+import lombok.RequiredArgsConstructor;
+
 /**
  * @author Cody Lu
  */
 @Service
+@RequiredArgsConstructor
 public class IamService {
 
-  @Autowired
-  private RoleRepository roleRepository;
+  private final RoleRepository roleRepository;
 
-  @Autowired
-  private UserRoleRepository userRoleRepository;
+  private final UserRoleRepository userRoleRepository;
 
-  @Autowired
-  private ActionGroupRepository actionGroupRepository;
+  private final ActionGroupRepository actionGroupRepository;
 
   /**
    * 获取所有操作组

@@ -115,7 +115,7 @@ public interface IamControllerBase<UK extends Serializable> {
   @CheckPermission("sys.iam:grant")
   default Response<Integer> revokeRoles(Tenant tenant, String utype, UK uid,
       @RequestBody PostBody<List<Long>> req) {
-    var result = iamService().revokeRoles(tenant.getId(), utype, utype, req.getBody());
+    var result = iamService().revokeRoles(tenant.getId(), utype, uid.toString(), req.getBody());
     return Response.success(result);
   }
 

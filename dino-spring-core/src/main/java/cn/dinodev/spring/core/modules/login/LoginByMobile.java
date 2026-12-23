@@ -34,7 +34,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -84,7 +83,6 @@ public interface LoginByMobile<U extends User<K>, K extends Serializable>
   @Data
   class MobileLoginBody {
     @Schema(description = "用户手机号", requiredMode = RequiredMode.REQUIRED)
-    @Size(min = 13)
     @NotBlank
     @Mobile
     private String mobile;

@@ -67,8 +67,8 @@ public interface DictionaryService extends Service<DictionaryEntity, Long> {
 
   /**
    * 更新字典定义及其子项
-   * @param dictVO
-   * @return
+   * @param dictVO 按 id 更新，为 null 的字段保持不变；items 不为 null 时按 item_code 新增、修改、删除，使字典项与之一致
+   * @return 字典不存在时为 false
    */
   boolean updateDictAndChildren(DictionaryVO dictVO);
 

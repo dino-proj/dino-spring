@@ -3,7 +3,6 @@
 
 package cn.dinodev.spring.core.modules.framework;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -16,6 +15,8 @@ import cn.dinodev.spring.core.modules.framework.template.TemplateService;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
 import cn.dinodev.spring.data.repository.DinoRepository;
 
+import lombok.RequiredArgsConstructor;
+
 /**
  *
  * @author Cody Lu
@@ -23,16 +24,14 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  */
 
 @Service
+@RequiredArgsConstructor
 public class PageService extends ServiceBase<PageEntity, Long> {
 
-  @Autowired
-  private PageRepository pageRepository;
+  private final PageRepository pageRepository;
 
-  @Autowired
-  private TemplateService templateService;
+  private final TemplateService templateService;
 
-  @Autowired
-  JsonMapper objectMapper;
+  final JsonMapper objectMapper;
 
   @Override
   public DinoRepository<PageEntity, Long> repository() {

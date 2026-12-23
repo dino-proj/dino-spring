@@ -17,7 +17,7 @@ import jakarta.annotation.Nonnull;
 
 import org.apache.commons.collections4.IterableUtils;
 import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import cn.dinodev.spring.core.modules.oss.BucketMeta;
 import cn.dinodev.spring.core.modules.oss.ObjectMeta;
 import cn.dinodev.spring.core.modules.oss.OssService;
@@ -136,7 +136,7 @@ public class MinioOssService implements OssService {
   public Iterable<ObjectMeta> listObjects(String bucketName, String dir) throws IOException {
 
     Iterable<Result<Item>> results = minioClient.listObjects(ListObjectsArgs.builder().bucket(bucketName)
-        .prefix(StringUtils.appendIfMissing(dir, "/", "/")).recursive(true).build());
+        .prefix(Strings.CS.appendIfMissing(dir, "/", "/")).recursive(true).build());
     return IterableUtils.transformedIterable(results, r -> {
       try {
         return ObjectMeta.builder().name(r.get().objectName()).build();

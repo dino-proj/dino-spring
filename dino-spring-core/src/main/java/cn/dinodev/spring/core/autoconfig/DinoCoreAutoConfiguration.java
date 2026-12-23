@@ -5,11 +5,6 @@ package cn.dinodev.spring.core.autoconfig;
 
 import java.io.IOException;
 
-import cn.dinodev.spring.commons.json.AnnotionedJsonTypeIdResolver;
-import cn.dinodev.spring.core.modules.framework.annotion.PageTemplate;
-import cn.dinodev.spring.core.security.DinoAuthAutoConfig;
-import cn.dinodev.spring.data.autoconfig.DinoDataAutoConfiguration;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -18,6 +13,10 @@ import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
 
+import cn.dinodev.spring.commons.json.AnnotionedJsonTypeIdResolver;
+import cn.dinodev.spring.core.modules.framework.annotion.PageTemplate;
+import cn.dinodev.spring.core.security.DinoAuthAutoConfig;
+import cn.dinodev.spring.data.autoconfig.DinoDataAutoConfiguration;
 import jakarta.annotation.PostConstruct;
 
 /**
@@ -31,8 +30,11 @@ import jakarta.annotation.PostConstruct;
 @AutoConfigureBefore(DinoAuthAutoConfig.class)
 public class DinoCoreAutoConfiguration {
 
-  @Autowired
-  Environment environment;
+  final Environment environment;
+
+  DinoCoreAutoConfiguration(Environment environment) {
+    this.environment = environment;
+  }
 
   /**
    * 初始化方法，配置JSON类型解析器

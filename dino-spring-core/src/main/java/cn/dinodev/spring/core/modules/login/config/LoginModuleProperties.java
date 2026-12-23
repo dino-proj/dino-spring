@@ -5,6 +5,7 @@ package cn.dinodev.spring.core.modules.login.config;
 
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -34,13 +35,13 @@ public class LoginModuleProperties {
    * Mock数据配置
    */
   @NestedConfigurationProperty
-  private MockProperties mock;
+  private MockProperties mock = new MockProperties();
 
   /**
    * 登录Token相关配置
    */
   @NestedConfigurationProperty
-  private TokenProperties token;
+  private TokenProperties token = new TokenProperties();
 
   /**
    * Mock 配置属性（仅用于测试环境）
@@ -50,7 +51,7 @@ public class LoginModuleProperties {
     /**
      * 允许登录的手机号, 正式环境请不要配置
      */
-    private List<String> mobiles;
+    private List<String> mobiles = new ArrayList<>();
 
     /**
      * 允许登录的短信密码，正式环境请不要配置
@@ -81,6 +82,12 @@ public class LoginModuleProperties {
      */
     @DurationUnit(ChronoUnit.SECONDS)
     private Duration signTokenExpiresIn = Duration.ofMinutes(5L);
+
+    /**
+     * 登录token与refresh token是否以SHA-256摘要入库，默认false（明文）。开启后已有的明文token继续有效，并在下次校验时转换。
+     * 旧版本的节点不能识别摘要，且直接按token列查询的代码会失效（改用TokenService.findByToken），应在全部升级后再开启
+     */
+    private boolean storeHashed;
 
   }
 }

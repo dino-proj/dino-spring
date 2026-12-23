@@ -36,10 +36,10 @@ public class OpenApiAutoConfiguration {
   @Value("${spring.application.name}")
   private String apiName;
 
-  @Value("${spring.application.version}")
+  @Value("${spring.application.version:#{null}}")
   private String apiVersion;
 
-  @Value("${spring.application.description}")
+  @Value("${spring.application.description:#{null}}")
   private String apiDescription;
 
   @Bean

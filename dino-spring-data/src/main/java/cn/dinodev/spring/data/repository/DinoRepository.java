@@ -73,6 +73,16 @@ public interface DinoRepository<T, K> {
   }
 
   /**
+   * 实体按租户隔离时，要求当前作用域有明确的租户（系统作用域不满足），否则抛
+   * {@link cn.dinodev.spring.data.scope.MissingTenantException}；用于“查找后写入”的操作，避免命中其他租户的数据或写入空租户。
+   */
+  default void requireTenant() {
+    if (entityMeta().isTenantable()) {
+      cn.dinodev.spring.data.scope.DataScope.requireTenantId(entityClass().getSimpleName());
+    }
+  }
+
+  /**
    * @return SQL 方言
    */
   Dialect dialect();

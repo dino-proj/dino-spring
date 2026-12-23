@@ -29,14 +29,20 @@ import org.apache.commons.lang3.StringUtils;
 public final class LoginUtils {
 
   /**
-   * 登录所在的租户，取自请求路径；隶属租户的用户（{@link UserType#isTenantUser()}）必须有租户。
+   * 登录所在的租户，取自请求路径。隶属租户的用户（{@link UserType#isTenantUser()}）必须有租户，
+   * 且用户自身的租户非空时必须与之一致。
    *
-   * @param userType 用户类型
+   * @param user 登录用户
    * @return 租户，平台用户或不分租户的应用可能为 null
    */
-  public static Tenant loginTenant(UserType userType) {
+  public static Tenant loginTenant(User<?> user) {
     var tenant = ContextHelper.currentTenant();
-    Assert.isTrue(tenant != null || userType == null || !userType.isTenantUser(), Status.CODE.FAIL_TENANT_NOT_EXIST);
+    var userType = user.getUserType();
+    if (userType != null && userType.isTenantUser()) {
+      Assert.notNull(tenant, Status.CODE.FAIL_TENANT_NOT_EXIST);
+      Assert.isTrue(StringUtils.isBlank(user.getTenantId()) || user.getTenantId().equals(tenant.getId()),
+          Status.CODE.FAIL_LOGIN_DENNY);
+    }
     return tenant;
   }
 
@@ -51,7 +57,8 @@ public final class LoginUtils {
   }
 
   /**
-   * 为用户生成登录令牌，填充登录认证信息，并触发登录回调
+   * 为用户生成登录令牌，填充登录认证信息，并触发登录回调；租户按 {@link #loginTenant(User)} 校验，
+   * 不使用应用在登录控制器或服务中覆盖的规则
    *
    * @param <U> 用户类型
    * @param <K> 用户ID类型
@@ -66,7 +73,7 @@ public final class LoginUtils {
   public static <U extends User<K>, K extends Serializable> LoginAuth<U, K> loginAuth(U user, String plt, String guid,
       LoginAuth<U, K> auth, TokenService tokenService, UserService<U, K> userService) {
     auth.setUser(user);
-    var tenant = loginTenant(user.getUserType());
+    var tenant = loginTenant(user);
     auth.setCurrentTenant(tenant);
 
     String userType = user.getUserType() != null ? user.getUserType().getType() : "";

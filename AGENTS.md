@@ -64,7 +64,7 @@ public interface WalletRepository extends DinoRepository<WalletEntityBase, Long>
 
 ### 框架自带的表
 - 框架只提供抽象的 `XxxEntityBase`（token、角色、任务、字典、钱包等），具体实体由应用定义；是否分租户只取决于应用的实体是否实现 `TenantRowEntity`。仓库以基类声明（`DinoRepository<RoleEntityBase, Long>`），`DinoRepositoryRegistrar` 启动时绑定应用中唯一的具体实体。
-- 框架代码不要 `new` 具体实体，用 `newEntity()`；设置租户用 `TenantRowEntity.assign(entity, tenantId)`；仓库与服务方法不接收 `tenantId` 参数，租户只取自当前作用域（例外：登录凭据中的租户、按租户密钥验签、租户自身的查询）。基类上不要加 `@Table`。
+- 框架代码不要 `new` 具体实体，用 `newEntity()`；设置租户用 `TenantRowEntity.assign(entity, tenantId)`；“查找后写入”的方法先调用 `requireTenant()`，防止在系统作用域中命中其他租户的数据；仓库与服务方法不接收 `tenantId` 参数，租户只取自当前作用域（例外：登录凭据中的租户、按租户密钥验签、租户自身的查询）。基类上不要加 `@Table`。
 - 新增框架实体时在 `TenantEntities`（测试）补充分租户的定义；不分租户的场景在 `UntenantedAppTest` 覆盖。
 
 ### 实体映射
@@ -107,7 +107,7 @@ public interface WalletRepository extends DinoRepository<WalletEntityBase, Long>
 
 ## 6. 认证
 
-- 登录接口只有一套（`LoginByMobile`、`LoginByUserName`、`LoginByRefreshtoken`），租户取自请求上下文（`LoginUtils.loginTenant`），不要再为租户单独写一版。
+- 登录接口只有一套（`LoginByMobile`、`LoginByUserName`、`LoginByRefreshtoken`），租户取自请求上下文（`LoginUtils.loginTenant`），不要再为租户单独写一版。用户与路径租户的一致性在 `loginTenant(user)` 中校验。
 - token 解析在 `dino-spring-core` 的 `security/DinoAuthSessionResolver`：优先 `Authorization: Bearer <princ>;<token>`，其次自定义头部（`dino.spring.security.auth-header-name`，默认 `D-auth-token`）；`bearer-enabled: false` 可关闭 Bearer。
 - 租户用户的会话绑定租户（`AuthSession.getBoundTenantId()`），由 `TenantSupportInterceptor` 与路径中的 `tenant_id` 比对。
 - token 入库有明文与 `sha256:` 摘要两种格式（`TokenSecrets`），密码有历史 HMAC-SHA1 与 `pbkdf2-sha256$` 两种（`PasswordHashes`）：必须同时兼容，带前缀的值不能与请求中的值直接比较；按 token 查询用 `TokenService.findByToken`，不要直接 `eq("token", ...)`。新格式默认不写入（滚动发布时旧节点不识别）。

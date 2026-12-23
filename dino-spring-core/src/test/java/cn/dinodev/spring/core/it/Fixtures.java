@@ -7,7 +7,7 @@ import cn.dinodev.spring.core.modules.category.CategoryEntityBase;
 import cn.dinodev.spring.core.modules.category.CategoryRepository;
 import cn.dinodev.spring.core.modules.category.CategoryService;
 import cn.dinodev.spring.core.modules.category.TreeNode;
-import cn.dinodev.spring.core.sys.config.Configuration;
+import cn.dinodev.spring.core.sys.config.ConfigurationEntityBase;
 import cn.dinodev.spring.core.sys.config.ConfigurationRepository;
 import cn.dinodev.spring.core.sys.config.ConfigurationService;
 import cn.dinodev.spring.data.domain.TenantRowEntity;
@@ -61,7 +61,7 @@ final class Fixtures {
   @Data
   @EqualsAndHashCode(callSuper = true)
   @Table(name = "it_config")
-  public static class ItConfig extends Configuration implements TenantRowEntity {
+  public static class ItConfig extends ConfigurationEntityBase implements TenantRowEntity {
     private static final long serialVersionUID = 1L;
     private String tenantId;
   }

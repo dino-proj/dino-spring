@@ -139,6 +139,7 @@ public class PageService extends ServiceBase<PageEntityBase, Long> {
    */
   @SuppressWarnings("unchecked")
   public Page<PageConfig> updatePageConfigByTemplate(Template template, String title, PageConfig config) {
+    pageRepository.requireTenant();
     PageEntityBase pageEntity;
     if (template.getType() == PageType.CUSTOM) {
       //自定义类型的需要新建

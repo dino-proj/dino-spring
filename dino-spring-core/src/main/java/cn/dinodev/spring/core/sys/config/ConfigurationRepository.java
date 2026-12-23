@@ -25,7 +25,7 @@ import cn.dinodev.spring.data.repository.NoRepositoryBean;
  */
 
 @NoRepositoryBean
-public interface ConfigurationRepository<T extends Configuration> extends DinoRepository<T, Long> {
+public interface ConfigurationRepository<T extends ConfigurationEntityBase> extends DinoRepository<T, Long> {
 
   /**
    * 根据Key查询一组属性
@@ -177,6 +177,7 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
    * @param scopeValue
    */
   default void removeProperty(String key, @Nonnull Scope scope, String scopeValue) {
+    requireTenant();
     queryEffectiveProperty(key, scope, scopeValue, false).ifPresent(c -> this.deleteById(c.getId()));
   }
 }

@@ -12,6 +12,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.response.Status;
+import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.commons.utils.TypeUtils;
@@ -97,6 +98,16 @@ public interface LoginServiceBase<U extends User<K>, K extends Serializable> {
   }
 
   /**
+   * 登录所在的租户；默认要求与用户自身的租户一致，用户可属于多个租户时由应用覆盖。
+   *
+   * @param user 登录用户
+   * @return 租户，平台用户或不分租户的应用可能为 null
+   */
+  default Tenant loginTenant(U user) {
+    return LoginUtils.loginTenant(user);
+  }
+
+  /**
    * 对用户登录生成授权Token
    * @param user
    * @param plt
@@ -110,7 +121,7 @@ public interface LoginServiceBase<U extends User<K>, K extends Serializable> {
 
     var auth = this.newLoginAuth();
     auth.setUser(user);
-    var tenant = LoginUtils.loginTenant(user.getUserType());
+    var tenant = this.loginTenant(user);
     auth.setCurrentTenant(tenant);
 
     var princ = TokenPrincaple.builder()//
@@ -167,7 +178,7 @@ public interface LoginServiceBase<U extends User<K>, K extends Serializable> {
   }
 
   /**
-   * 根据用户名查找用户
+   * 根据用户名查找用户；用户按租户区分时，实现必须只返回当前租户的用户
    *
    * @param username
    * @return
@@ -175,7 +186,7 @@ public interface LoginServiceBase<U extends User<K>, K extends Serializable> {
   Optional<U> findUserByLoginName(String username);
 
   /**
-   * 根据手机号码查询用户
+   * 根据手机号码查询用户；用户按租户区分时，实现必须只返回当前租户的用户
    *
    * @param mobile
    * @return

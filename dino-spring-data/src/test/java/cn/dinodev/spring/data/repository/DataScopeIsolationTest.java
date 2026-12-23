@@ -501,6 +501,25 @@ class DataScopeIsolationTest {
     }
 
     @Test
+    @DisplayName("历史数据的版本为 NULL 时视为 0：三种更新方式都能成功，且仍能检测冲突")
+    void nullVersionIsZero() {
+      final Account account = new Account();
+      account.setBalance(1L);
+      accounts.insert(account);
+      final String id = account.getId();
+      final Runnable reset = () -> jdbc.update("UPDATE t_account SET version = NULL WHERE id = ?", id);
+
+      reset.run();
+      assertTrue(accounts.update(accounts.findById(id).orElseThrow()));
+      reset.run();
+      assertTrue(accounts.update(accounts.list(accounts.select().eq("id", id)).get(0)));
+      reset.run();
+      assertTrue(accounts.updateByIdWithVersion(id, Map.of("balance", 5L), null));
+      assertEquals(1L, accounts.getById(id).getVersion());
+      assertFalse(accounts.updateByIdWithVersion(id, Map.of("balance", 6L), null), "version is 1 now");
+    }
+
+    @Test
     @DisplayName("findOne / queryOne / getOne 严格唯一（多于一条抛异常），findFirst / queryFirst / getFirst 取第一条")
     void oneIsStrictFirstTakesFirst() {
       account("o2", 20L);

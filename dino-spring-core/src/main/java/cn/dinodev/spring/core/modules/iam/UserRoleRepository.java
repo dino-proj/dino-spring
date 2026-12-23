@@ -39,6 +39,7 @@ public interface UserRoleRepository extends DinoRepository<UserRoleEntityBase, L
    */
   @Transactional(rollbackFor = Exception.class)
   default Optional<Integer> addUserRoles(String userType, String userId, List<Long> roleIds) {
+    requireTenant();
     var sql = select().columns("id", COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId)
         .in(COLUMN_ROLE_ID, roleIds);
     var existRoles = this.queryForMap(sql, COLUMN_ROLE_ID, Long.class, "id", Long.class);

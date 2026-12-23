@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.projection.ProjectionService;
 import cn.dinodev.spring.commons.response.Status;
+import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.commons.utils.TypeUtils;
@@ -88,6 +89,16 @@ public interface LoginControllerBase<U extends User<K>, K extends Serializable> 
   }
 
   /**
+   * 登录所在的租户；默认要求与用户自身的租户一致，用户可属于多个租户时由应用覆盖。
+   *
+   * @param user 登录用户
+   * @return 租户，平台用户或不分租户的应用可能为 null
+   */
+  default Tenant loginTenant(U user) {
+    return LoginUtils.loginTenant(user);
+  }
+
+  /**
    * 对用户登录生成授权Token
    * @param user
    * @param plt
@@ -101,7 +112,7 @@ public interface LoginControllerBase<U extends User<K>, K extends Serializable> 
 
     var auth = this.newLoginAuth();
     auth.setUser(user);
-    var tenant = LoginUtils.loginTenant(user.getUserType());
+    var tenant = this.loginTenant(user);
     auth.setCurrentTenant(tenant);
 
     var princ = TokenPrincaple.builder().tenantId(LoginUtils.tenantId(tenant))//

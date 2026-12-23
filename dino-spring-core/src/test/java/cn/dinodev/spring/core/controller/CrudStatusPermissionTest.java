@@ -3,6 +3,7 @@
 
 package cn.dinodev.spring.core.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -27,6 +28,8 @@ import cn.dinodev.spring.auth.exception.AuthorizationException;
 import cn.dinodev.spring.auth.session.AuthSession;
 import cn.dinodev.spring.auth.support.WildcardPermission;
 import cn.dinodev.spring.commons.context.ContextHelper;
+import cn.dinodev.spring.core.it.TenantEntities.RoleEntity;
+import cn.dinodev.spring.core.modules.iam.RoleEntityBase;
 import cn.dinodev.spring.core.service.CustomQuery;
 import cn.dinodev.spring.core.service.Service;
 import cn.dinodev.spring.core.vo.VoImplBase;
@@ -114,5 +117,25 @@ class CrudStatusPermissionTest {
     controller(plainService, Plain.class, "sys.item:execute").status(List.of(1L), "deleted");
     verify(plainService).updateStatusByIds(List.of(1L), "deleted");
     verify(plainService, never()).removeByIds(any());
+  }
+
+  /** 框架自带的服务以实体基类声明，控制器只能写基类。 */
+  static class RoleItemController
+      implements CrudControllerBase<Service<RoleEntityBase, Long>, RoleEntityBase, Vo, CustomQuery, Object, Long> {
+
+    private final Service<RoleEntityBase, Long> service = mock(Service.class);
+
+    @Override
+    public Service<RoleEntityBase, Long> service() {
+      return service;
+    }
+  }
+
+  @Test
+  @DisplayName("控制器以实体基类声明时使用应用定义的实体")
+  void entityClassOfFrameworkService() {
+    final var controller = new RoleItemController();
+    when(controller.service().getEntityClass()).thenAnswer(call -> RoleEntity.class);
+    assertEquals(RoleEntity.class, controller.entityClass());
   }
 }

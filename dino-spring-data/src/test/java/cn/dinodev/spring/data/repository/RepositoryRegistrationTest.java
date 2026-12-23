@@ -19,6 +19,8 @@ import cn.dinodev.spring.data.fixture.Repositories.AccountRepository;
 import cn.dinodev.spring.data.fixture.Repositories.BadRepository;
 import cn.dinodev.spring.data.fixture.Repositories.NoteRepository;
 import cn.dinodev.spring.data.fixture.TestDataConfig;
+import cn.dinodev.spring.data.split.entity.SplitEntity;
+import cn.dinodev.spring.data.split.repository.SplitRepositories;
 
 @DisplayName("仓库扫描注册")
 class RepositoryRegistrationTest {
@@ -68,5 +70,38 @@ class RepositoryRegistrationTest {
     final var error = assertThrows(IllegalStateException.class,
         () -> new AnnotationConfigApplicationContext(AmbiguousScan.class));
     assertTrue(error.getMessage().contains("Multiple entities"), error.getMessage());
+  }
+
+  /**
+   * 只扫描到仓库。
+   */
+  @Configuration
+  @EnableDinoDataJdbc(basePackageClasses = SplitRepositories.class)
+  static class RepositoryScan {
+  }
+
+  /**
+   * 只扫描到实体。
+   */
+  @Configuration
+  @EnableDinoDataJdbc(basePackageClasses = SplitEntity.class)
+  static class EntityScan {
+  }
+
+  @Test
+  @DisplayName("仓库与实体由不同的注解扫描到时也能绑定，与注解顺序无关；没有实体时使用才报错")
+  void bindAcrossAnnotations() {
+    for (var order : new Class<?>[][] { { RepositoryScan.class, EntityScan.class }, { EntityScan.class, RepositoryScan.class } }) {
+      try (var ctx = new AnnotationConfigApplicationContext()) {
+        ctx.register(TestDataConfig.class);
+        ctx.register(order);
+        ctx.refresh();
+        assertEquals(SplitEntity.class, ctx.getBean(SplitRepositories.SplitRepository.class).entityClass());
+      }
+    }
+    try (var ctx = new AnnotationConfigApplicationContext(TestDataConfig.class, RepositoryScan.class)) {
+      final var unbound = ctx.getBean(SplitRepositories.SplitRepository.class);
+      assertThrows(IllegalStateException.class, unbound::count);
+    }
   }
 }

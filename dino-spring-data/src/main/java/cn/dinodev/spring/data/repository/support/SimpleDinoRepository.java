@@ -695,7 +695,8 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
     }
     final Number current = (Number) version.get(entity);
     final String versionRef = quote(version.column());
-    sql.setRaw(versionRef, "COALESCE(" + versionRef + ", 0) + 1").eq(versionRef, current);
+    sql.setRaw(versionRef, "COALESCE(" + versionRef + ", 0) + 1");
+    whereVersion(sql, versionRef, current);
     if (execute(sql) != 1) {
       throw new OptimisticLockingFailureException("Optimistic lock conflict: " + entityType.getSimpleName()
           + " id=" + idValue + " version=" + current);
@@ -725,9 +726,15 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
       throw new IllegalStateException(entityType.getName() + " does not implement Versioned");
     }
     final String versionRef = column(EntityMeta.VERSION_COLUMN);
-    final UpdateSqlBuilder sql = updateByIdSql(id, values).eq(versionRef, version);
+    final UpdateSqlBuilder sql = updateByIdSql(id, values);
     sql.setRaw(versionRef, "COALESCE(" + versionRef + ", 0) + 1");
+    whereVersion(sql, versionRef, version);
     return execute(sql) == 1;
+  }
+
+  /** 历史数据的版本可能为 NULL，视为 0（读取实体时也可能已填充为字段默认值 0）。 */
+  private static void whereVersion(final UpdateSqlBuilder sql, final String versionRef, final Number expected) {
+    sql.whereRaw("COALESCE(" + versionRef + ", 0) = ?", expected == null ? 0L : expected);
   }
 
   private UpdateSqlBuilder updateByIdSql(final K id, final Map<String, ?> values) {

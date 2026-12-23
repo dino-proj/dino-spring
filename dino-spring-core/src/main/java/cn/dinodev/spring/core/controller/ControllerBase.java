@@ -4,6 +4,7 @@
 package cn.dinodev.spring.core.controller;
 
 import java.io.Serializable;
+import java.lang.reflect.Modifier;
 
 import jakarta.annotation.Nonnull;
 
@@ -36,7 +37,9 @@ public interface ControllerBase<S extends ServiceBase<E, K>, E extends EntityBas
    */
   @Nonnull
   default Class<E> entityClass() {
-    return TypeUtils.getGenericParamClass(this, CrudControllerBase.class, 1);
+    Class<E> declared = TypeUtils.getGenericParamClass(this, CrudControllerBase.class, 1);
+    // 框架自带的服务以实体基类声明，取应用实际定义的实体
+    return declared == null || Modifier.isAbstract(declared.getModifiers()) ? service().getEntityClass() : declared;
   }
 
 }

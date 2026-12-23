@@ -101,6 +101,10 @@ class LoginByRefreshtokenTest {
       final ArgumentCaptor<TokenPrincaple> princ = ArgumentCaptor.forClass(TokenPrincaple.class);
       verify(this.tokenService, times(2)).refreshLoginToken(princ.capture(), any(), any());
       assertEquals("ta", princ.getValue().getTenantId());
+
+      when(user.getTenantId()).thenReturn("tb");
+      final var foreign = assertThrows(BusinessException.class, () -> login.byRefreshToken(req));
+      assertEquals(Status.CODE.FAIL_LOGIN_DENNY.getCode(), foreign.getCode(), "user of another tenant");
     }
   }
 }

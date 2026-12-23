@@ -17,7 +17,7 @@ import cn.dinodev.spring.core.service.impl.ServiceBase;
  * @author Cody Lu
  */
 
-public abstract class ConfigurationService<T extends Configuration> extends ServiceBase<T, Long> {
+public abstract class ConfigurationService<T extends ConfigurationEntityBase> extends ServiceBase<T, Long> {
 
   /**
    * configRepository
@@ -64,6 +64,7 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
    * @return
    */
   public Property saveProperty(String key, @Nonnull final Scope scope, String scopeValue, Object value) {
+    configRepository().requireTenant();
     var config = configRepository().queryEffectiveProperty(key, scope, scopeValue, false)
         .orElseGet(() -> {
           var entity = newEntity();

@@ -16,6 +16,9 @@ import lombok.experimental.Accessors;
 import lombok.experimental.FieldNameConstants;
 
 /**
+ * 系统配置实体基类，应用继承后配合 {@link ConfigurationRepository}、{@link ConfigurationService} 使用。
+ * <p>
+ * 需要按租户隔离时再实现 {@link cn.dinodev.spring.data.domain.TenantRowEntity}，不实现则所有数据共用。
  *
  * @author Cody Lu
  */
@@ -25,7 +28,7 @@ import lombok.experimental.FieldNameConstants;
 @Accessors(chain = true)
 @FieldNameConstants
 @MappedSuperclass
-public abstract class Configuration extends EntityBase<Long> {
+public abstract class ConfigurationEntityBase extends EntityBase<Long> {
 
   @Column(name = "scope", nullable = false)
   private Scope scope;

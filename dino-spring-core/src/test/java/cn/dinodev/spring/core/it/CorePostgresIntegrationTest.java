@@ -305,6 +305,15 @@ class CorePostgresIntegrationTest {
     requestTenant("tb");
     assertThrows(Exception.class, () -> walletService.updateBalance(account.getId(), 1L,
         new WalletBillEntity()), "other tenant cannot touch the wallet");
+
+    DataScope.runAsSystem("it", () -> {
+      assertThrows(MissingTenantException.class, () -> walletService.getOrCreateAccountByOwner("owner1", () -> "cash"));
+      assertThrows(MissingTenantException.class, () -> iamService.grantRoles("admin", "u1", List.of(1L)));
+      assertThrows(MissingTenantException.class,
+          () -> configService.saveProperty("k", Scope.DEFAULT.TENANT, null, "v"), "would hit or create a foreign row");
+      assertThrows(MissingTenantException.class,
+          () -> configRepository.removeProperty("k", Scope.DEFAULT.TENANT, null));
+    });
   }
 
   @Test

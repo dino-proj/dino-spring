@@ -64,6 +64,11 @@ public class UntenantedApp {
     private static final long serialVersionUID = 1L;
   }
 
+  /** 继承实体的 VO 没有 @Table，不参与绑定。 */
+  public static class RoleDetail extends RoleEntityBase {
+    private static final long serialVersionUID = 1L;
+  }
+
   /** 用户角色。 */
   @Table(name = "iam_user_role")
   public static class UserRoleEntity extends UserRoleEntityBase {

@@ -210,7 +210,7 @@ public interface LoginByMobile<U extends User<K>, K extends Serializable>
   }
 
   /**
-   * 根据手机号码查询用户
+   * 根据手机号码查询用户；用户按租户区分时，实现必须只返回当前租户的用户
    *
    * @param mobile
    * @return

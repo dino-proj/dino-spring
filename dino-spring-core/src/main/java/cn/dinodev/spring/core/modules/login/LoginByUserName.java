@@ -79,7 +79,7 @@ public interface LoginByUserName<U extends User<K>, K extends Serializable>
   }
 
   /**
-   * 根据用户名查找用户
+   * 根据用户名查找用户；用户按租户区分时，实现必须只返回当前租户的用户
    *
    * @param username
    * @return

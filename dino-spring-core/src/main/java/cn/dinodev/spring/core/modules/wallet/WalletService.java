@@ -48,6 +48,7 @@ public class WalletService
    * @return 钱包实体
    */
   public WalletEntityBase getOrCreateAccountByOwner(String ownerId, WalletType walletType) {
+    walletRepository.requireTenant();
     return walletRepository.findByOwnerId(ownerId, walletType.getName()).orElseGet(() -> {
       var wallet = newEntity();
       wallet.setOwnerId(ownerId);

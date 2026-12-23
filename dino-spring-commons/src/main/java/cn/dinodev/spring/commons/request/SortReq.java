@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.util.Assert;
 
@@ -61,7 +62,7 @@ public class SortReq {
       var prop = StringUtils.substringBeforeLast(s, ":");
       var valid = StringUtils.isNotBlank(prop) && StringUtils.containsOnly(prop, VALID_PROPERTY_CHARS);
       Assert.isTrue(valid, "invalid sort property: " + s);
-      return StringUtils.endsWithIgnoreCase(s, ":desc") ? Order.desc(prefix + prop) : Order.asc(prefix + prop);
+      return Strings.CI.endsWith(s, ":desc") ? Order.desc(prefix + prop) : Order.asc(prefix + prop);
 
     }).collect(Collectors.toList());
 

@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -83,8 +83,8 @@ public class AnnotionedJsonTypeIdResolver extends TypeIdResolverBase {
     log.info("start scan package {}, to find annotion {}", packageToScan, annoClass.getName());
 
     // 将包路径转换为文件路径格式
-    packageToScan = StringUtils.replace(packageToScan, ".", "/");
-    packageToScan = StringUtils.removeEnd(packageToScan, "/");
+    packageToScan = Strings.CS.replace(packageToScan, ".", "/");
+    packageToScan = Strings.CS.removeEnd(packageToScan, "/");
 
     // 查找类文件
     ResourcePatternResolver resourcePatternResolver = new PathMatchingResourcePatternResolver();

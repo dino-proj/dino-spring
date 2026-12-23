@@ -50,6 +50,14 @@ public interface AuthSession {
   String getSubjectType();
 
   /**
+   * 会话绑定的租户：不为空时只能访问该租户的 {@code /{tenant_id}} 接口
+   * @return 租户 ID，不限制租户时返回 null
+   */
+  default String getBoundTenantId() {
+    return null;
+  }
+
+  /**
    * 获取用户角色
    * @return 用户角色列表
    */

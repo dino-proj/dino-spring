@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 
 import org.aopalliance.intercept.MethodInvocation;
 import org.apache.commons.lang3.StringUtils;
+
 import cn.dinodev.spring.auth.annotation.CheckIgnore;
 import cn.dinodev.spring.auth.annotation.CheckRole;
 import cn.dinodev.spring.auth.annotation.Logic;
@@ -31,7 +32,7 @@ public class AuthzCheckerRole extends AbstractAuthzChecker<CheckRole, List<Predi
 
   /**
    * 创建角色权限检查器
-   * 
+   *
    * <p>初始化角色验证器，设置处理的注解类型为 {@link CheckRole}，
    * 并支持通过 {@link CheckIgnore.Type#ROLE} 忽略检查。</p>
    */
@@ -51,6 +52,9 @@ public class AuthzCheckerRole extends AbstractAuthzChecker<CheckRole, List<Predi
 
   @Override
   protected boolean isPermmited(AuthSession session, MethodInvocation mi, List<Predicate<AuthSession>> predicates) {
+    if (session == null) {
+      return false;
+    }
     for (var predicate : predicates) {
       if (!predicate.test(session)) {
         return false;
@@ -79,7 +83,7 @@ public class AuthzCheckerRole extends AbstractAuthzChecker<CheckRole, List<Predi
 
   /**
    * 创建角色检查谓词
-   * 
+   *
    * <p>解析角色表达式并创建相应的角色检查谓词：</p>
    * <ul>
    * <li>使用 '|' 分隔表示OR关系（用户拥有任一角色即可）</li>
@@ -87,7 +91,7 @@ public class AuthzCheckerRole extends AbstractAuthzChecker<CheckRole, List<Predi
    * <li>不能同时包含 '|' 和 '&'</li>
    * <li>单个角色名直接检查</li>
    * </ul>
-   * 
+   *
    * @param roleExpress 角色表达式
    * @return 角色检查谓词
    * @throws IllegalArgumentException 当角色表达式同时包含'|'和'&'时抛出
@@ -134,10 +138,7 @@ public class AuthzCheckerRole extends AbstractAuthzChecker<CheckRole, List<Predi
     public boolean test(AuthSession session) {
       //check user type
       var userType = session.getSubjectType();
-      if (Objects.isNull(userType) && !this.userTypes.isEmpty()) {
-        return false;
-      }
-      if (Objects.nonNull(userType) && !this.userTypes.contains(userType)) {
+      if (Objects.isNull(userType) || !this.userTypes.isEmpty() && !this.userTypes.contains(userType)) {
         return false;
       }
       return this.rolePredicate.test(session.getSubjectRoles());

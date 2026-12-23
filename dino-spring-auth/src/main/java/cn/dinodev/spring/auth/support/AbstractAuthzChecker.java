@@ -15,11 +15,12 @@ import java.util.concurrent.ConcurrentSkipListSet;
 
 import org.aopalliance.intercept.MethodInvocation;
 import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.context.expression.AnnotatedElementKey;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+
 import cn.dinodev.spring.auth.AuthzChecker;
 import cn.dinodev.spring.auth.annotation.CheckIgnore;
 import cn.dinodev.spring.auth.session.AuthSession;
-import org.springframework.context.expression.AnnotatedElementKey;
-import org.springframework.core.annotation.AnnotatedElementUtils;
 
 /**
  *
@@ -115,7 +116,7 @@ public abstract class AbstractAuthzChecker<A extends Annotation, M> implements A
     }
 
     // 如果指定了忽略的类型，则检查是否包含当前类型
-    return Arrays.binarySearch(ignoreAnno.value(), this.ignoreType) >= 0;
+    return Arrays.asList(ignoreAnno.value()).contains(this.ignoreType);
   }
 
   /**

@@ -16,6 +16,9 @@ import java.util.stream.Stream;
 import org.aopalliance.intercept.MethodInvocation;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+
 import cn.dinodev.spring.auth.Permission;
 import cn.dinodev.spring.auth.annotation.CheckIgnore;
 import cn.dinodev.spring.auth.annotation.CheckPermission;
@@ -23,8 +26,6 @@ import cn.dinodev.spring.auth.annotation.CheckResource;
 import cn.dinodev.spring.auth.annotation.Logic;
 import cn.dinodev.spring.auth.session.AuthSession;
 import cn.dinodev.spring.commons.function.Predicates;
-import org.springframework.core.annotation.AnnotatedElementUtils;
-
 import lombok.Data;
 
 /**
@@ -37,7 +38,7 @@ public class AuthzCheckerPermission extends AbstractAuthzChecker<CheckPermission
 
   /**
    * 创建权限检查器
-   * 
+   *
    * <p>初始化权限验证器，设置处理的注解类型为 {@link CheckPermission}，
    * 并支持通过 {@link CheckIgnore.Type#PERMISSION} 忽略检查。</p>
    */
@@ -61,6 +62,9 @@ public class AuthzCheckerPermission extends AbstractAuthzChecker<CheckPermission
   @Override
   protected boolean isPermmited(AuthSession session, MethodInvocation mi,
       List<Predicate<AuthSession>> predicates) {
+    if (session == null) {
+      return false;
+    }
     for (var predicate : predicates) {
       if (!predicate.test(session)) {
         return false;
@@ -125,7 +129,7 @@ public class AuthzCheckerPermission extends AbstractAuthzChecker<CheckPermission
 
   private static Predicate<Collection<Permission>> makeSinglePredicate(String permission, String resourceName) {
     permission = StringUtils.trim(permission);
-    if (StringUtils.startsWith(permission, ":")) {
+    if (Strings.CS.startsWith(permission, ":")) {
       if (StringUtils.isBlank(resourceName)) {
         throw new IllegalArgumentException(
             "@CheckPermission(" + permission + ") can't start with ':' without @CheckResource specified.");
@@ -200,7 +204,7 @@ public class AuthzCheckerPermission extends AbstractAuthzChecker<CheckPermission
       }
 
       // check user type
-      if (Objects.isNull(userType) || !this.subjectTypes.contains(userType)) {
+      if (Objects.isNull(userType) || !this.subjectTypes.isEmpty() && !this.subjectTypes.contains(userType)) {
         return false;
       }
 
@@ -215,9 +219,9 @@ public class AuthzCheckerPermission extends AbstractAuthzChecker<CheckPermission
   @Data
   private static final class ResourceConfig {
     private String resourceName;
-    private String[] exclueRoles;
-    private String[] exclueSubjectTypes;
-    private String[] subjectTypes;
+    private String[] exclueRoles = {};
+    private String[] exclueSubjectTypes = {};
+    private String[] subjectTypes = {};
 
     /**
      * 从 {@link CheckResource} 注解创建资源配置

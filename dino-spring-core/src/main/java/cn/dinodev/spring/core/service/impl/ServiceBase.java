@@ -7,6 +7,7 @@ import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import cn.dinodev.spring.commons.utils.BatchUtils;
 import cn.dinodev.spring.commons.utils.ProjectionUtils;
 import cn.dinodev.spring.commons.utils.TypeUtils;
 import cn.dinodev.spring.core.service.Service;
+import cn.dinodev.spring.data.domain.EntityBase;
 import jakarta.annotation.Nonnull;
 import lombok.extern.slf4j.Slf4j;
 
@@ -85,6 +87,13 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
     return TypeUtils.newInstance(getEntityClass());
   }
 
+  /** 保存即更新：实体可能由其他实体复制而来，带有来源的 updateAt；需要保留原值时直接调用仓库的 insert。 */
+  private static void refreshUpdateAt(Object entity) {
+    if (entity instanceof EntityBase<?> base) {
+      base.setUpdateAt(new Date());
+    }
+  }
+
   @Transactional(rollbackFor = Exception.class)
   @Override
   public <S extends T> S save(S entity) {
@@ -93,6 +102,7 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
       return null;
     }
     beforeSaveEntity(entity);
+    refreshUpdateAt(entity);
     return Service.super.save(entity);
   }
 
@@ -104,6 +114,7 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
       return null;
     }
     beforeSaveEntity(entity);
+    refreshUpdateAt(entity);
     return Service.super.saveOrUpdate(entity);
   }
 
@@ -113,6 +124,7 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
     var saveCount = new AtomicInteger(0);
     BatchUtils.executeBatch(entityList, batchSize, batch -> {
       batch.forEach(this::beforeSaveEntity);
+      batch.forEach(ServiceBase::refreshUpdateAt);
       var inserts = new java.util.ArrayList<T>();
       for (T entity : batch) {
         if (hasEmptyId(entity)) {
@@ -135,6 +147,7 @@ public abstract class ServiceBase<T, K extends Serializable> implements Service<
     var saveCount = new AtomicInteger(0);
     BatchUtils.executeBatch(entityList, batchSize, batch -> {
       batch.forEach(this::beforeSaveEntity);
+      batch.forEach(ServiceBase::refreshUpdateAt);
       saveCount.addAndGet(upsertChunk(batch));
     });
     return saveCount.get() == entityList.size();

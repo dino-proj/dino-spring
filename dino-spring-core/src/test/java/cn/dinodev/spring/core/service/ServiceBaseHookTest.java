@@ -103,4 +103,18 @@ class ServiceBaseHookTest {
     org.mockito.Mockito.verify(service.repo).insert(assigned);
     assertThat(service.calls).containsOnly("save");
   }
+
+  @Test
+  @DisplayName("save / saveBatch 刷新 updateAt：由其他实体复制而来的旧时间不会入库")
+  void updateAtRefreshed() {
+    var service = new HookService();
+    var copied = new HookEntity();
+    copied.setUpdateAt(new java.util.Date(0));
+    var batched = new HookEntity();
+    batched.setUpdateAt(new java.util.Date(0));
+    service.save(copied);
+    service.saveBatch(List.of(batched));
+    assertThat(copied.getUpdateAt()).isAfter(new java.util.Date(0));
+    assertThat(batched.getUpdateAt()).isAfter(new java.util.Date(0));
+  }
 }

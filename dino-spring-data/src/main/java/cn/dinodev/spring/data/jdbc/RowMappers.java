@@ -21,6 +21,7 @@ import cn.dinodev.spring.commons.projection.InterfaceProjections;
 import cn.dinodev.spring.commons.utils.NamingUtils;
 import cn.dinodev.spring.data.meta.ColumnMeta;
 import cn.dinodev.spring.data.meta.EntityMeta;
+import jakarta.persistence.Table;
 
 /**
  * 结果映射：
@@ -55,15 +56,31 @@ public final class RowMappers {
    * @param type 结果类型
    * @return 行映射器
    */
-  @SuppressWarnings("unchecked")
   public <R> RowMapper<R> forType(final Class<R> type) {
+    return create(type, false);
+  }
+
+  /**
+   * 按主键读取与原生 SQL 使用：类型为实体（带 {@code @Table}）时，值为 NULL 的列保留字段声明的默认值，
+   * 与 Spring Data 的实体读取一致；其他类型同 {@link #forType(Class)}。
+   *
+   * @param <R> 目标类型
+   * @param type 目标类型
+   * @return 行映射
+   */
+  public <R> RowMapper<R> forEntity(final Class<R> type) {
+    return create(type, type.isAnnotationPresent(Table.class));
+  }
+
+  @SuppressWarnings("unchecked")
+  private <R> RowMapper<R> create(final Class<R> type, final boolean keepDefaults) {
     final Shape shape = shapes.computeIfAbsent(type, Shape::of);
     return (RowMapper<R>) switch (shape.kind) {
       case SIMPLE -> (RowMapper<Object>) (rs, rowNum) -> codec.convert(JdbcUtils.getResultSetValue(rs, 1), type);
       case MAP -> new MapMapper(false, null);
       case INTERFACE -> new MapMapper(true, type);
       case RECORD -> new RecordMapper(shape);
-      default -> new BeanMapper(shape);
+      default -> new BeanMapper(shape, keepDefaults);
     };
   }
 
@@ -108,10 +125,12 @@ public final class RowMappers {
   private final class BeanMapper implements RowMapper<Object> {
 
     private final Shape shape;
+    private final boolean keepDefaults;
     private ColumnMeta[] plan;
 
-    BeanMapper(final Shape shape) {
+    BeanMapper(final Shape shape, final boolean keepDefaults) {
       this.shape = shape;
+      this.keepDefaults = keepDefaults;
     }
 
     @Override
@@ -127,7 +146,10 @@ public final class RowMappers {
       for (int i = 0; i < plan.length; i++) {
         final ColumnMeta column = plan[i];
         if (column != null) {
-          column.set(bean, codec.fromDb(column, JdbcUtils.getResultSetValue(rs, i + 1)));
+          final Object value = codec.fromDb(column, JdbcUtils.getResultSetValue(rs, i + 1));
+          if (value != null || !keepDefaults) {
+            column.set(bean, value);
+          }
         }
       }
       return bean;

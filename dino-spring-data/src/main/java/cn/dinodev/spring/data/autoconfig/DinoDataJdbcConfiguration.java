@@ -6,6 +6,7 @@ package cn.dinodev.spring.data.autoconfig;
 import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -78,13 +79,15 @@ public class DinoDataJdbcConfiguration {
    * @param codec 值转换
    * @param tenantNaming 租户命名
    * @param idGenerator 主键生成
+   * @param insertNullColumns 插入时为空的列是否显式写入 NULL（与 Spring Data JDBC 一致），默认省略以使用数据库默认值
    * @return 仓库上下文
    */
   @Bean
   @ConditionalOnMissingBean
   RepositoryContext dinoRepositoryContext(final JdbcTemplate jdbcTemplate, final Dialect dialect,
-      final ValueCodec codec, final TenantNaming tenantNaming, final IdGenerator idGenerator) {
-    return new RepositoryContext(jdbcTemplate, dialect, codec, tenantNaming, idGenerator);
+      final ValueCodec codec, final TenantNaming tenantNaming, final IdGenerator idGenerator,
+      @Value("${dino.spring.data.insert-null-columns:false}") final boolean insertNullColumns) {
+    return new RepositoryContext(jdbcTemplate, dialect, codec, tenantNaming, idGenerator, insertNullColumns);
   }
 
   /**

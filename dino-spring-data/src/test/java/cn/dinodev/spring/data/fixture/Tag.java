@@ -21,4 +21,8 @@ public class Tag {
   private String id;
 
   private String name;
+
+  private String label;
+
+  private String color = "red";
 }

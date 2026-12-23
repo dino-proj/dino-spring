@@ -378,7 +378,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   @Override
   public <R> List<R> nativeQuery(final String sql, final Map<String, ?> params, final Class<R> type) {
     final MapSqlParameterSource source = nativeParams(sql, params);
-    return namedJdbc().query(sql, source, ctx.rowMappers().forType(type));
+    return namedJdbc().query(sql, source, ctx.rowMappers().forEntity(type));
   }
 
   @Override
@@ -452,7 +452,9 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   @Override
   public Optional<T> findById(final K id) {
     Objects.requireNonNull(id, "id");
-    return findOne(select().eq(idRef(), id));
+    final SqlFragment fragment = build(select().eq(idRef(), id));
+    return Optional.ofNullable(org.springframework.dao.support.DataAccessUtils.singleResult(
+        ctx.jdbc().query(fragment.sql(), ctx.rowMappers().forEntity(entityType), params(fragment))));
   }
 
   @Override
@@ -508,8 +510,13 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
     final InsertSqlBuilder sql = ScopedBuilders.issue(InsertSqlBuilder.create(ctx.dialect(), table()), meta);
     for (ColumnMeta c : meta.getColumns()) {
       final Object value = c.get(entity);
-      if (c.insertable() && value != null) {
+      if (!c.insertable()) {
+        continue;
+      }
+      if (value != null) {
         sql.set(quote(c.column()), ctx.codec().toDb(c, value));
+      } else if (ctx.insertNullColumns() && !c.equals(meta.getIdColumn())) {
+        sql.set(quote(c.column()), null);
       }
     }
     return build(sql);

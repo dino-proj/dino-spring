@@ -36,6 +36,7 @@ import cn.dinodev.spring.data.fixture.Repositories.LedgerRepository;
 import cn.dinodev.spring.data.fixture.Repositories.NoteRepository;
 import cn.dinodev.spring.data.fixture.Repositories.ProfileRepository;
 import cn.dinodev.spring.data.fixture.TestDataConfig;
+import cn.dinodev.spring.data.fixture.Tag;
 import cn.dinodev.spring.data.repository.support.RepositoryContext;
 import cn.dinodev.spring.data.repository.support.RepositoryProxies;
 import cn.dinodev.spring.data.scope.DataScope;
@@ -694,5 +695,39 @@ class DataScopeIsolationTest {
       assertNotNull(RepositoryProxies.create(
           cn.dinodev.spring.data.fixture.Repositories.ReturningNativeRepository.class, ctx));
     }
+  }
+
+  @Test
+  @DisplayName("插入时的空值列：默认省略并使用数据库默认值，insertNullColumns 时显式写入 NULL")
+  void insertNullColumns() {
+    jdbc.update("DELETE FROM t_tag");
+    final var explicitNull = new RepositoryContext(jdbc, ctx.dialect(), ctx.codec(), ctx.tenantNaming(),
+        ctx.idGenerator(), true);
+    for (final var context : List.of(ctx, explicitNull)) {
+      final var single = new Tag();
+      single.setName("single");
+      final var repo = context.repositoryFor(Tag.class);
+      assertNotNull(repo.insert(single).getId(), "generated key must still be omitted from the insert");
+      final var batch = new Tag();
+      batch.setName("batch");
+      repo.insertAll(List.of(batch));
+      final String expected = context == explicitNull ? null : "none";
+      for (final var name : List.of("single", "batch")) {
+        assertEquals(expected, jdbc.queryForObject("SELECT label FROM t_tag WHERE name = ?", String.class, name));
+      }
+      jdbc.update("DELETE FROM t_tag");
+    }
+  }
+
+  @Test
+  @DisplayName("列为 NULL：按主键与原生 SQL 读取实体时保留字段默认值，构建器查询返回 null")
+  void entityKeepsFieldDefaultForNullColumn() {
+    jdbc.update("DELETE FROM t_tag");
+    jdbc.update("INSERT INTO t_tag(id, name, color) VALUES ('t1', 'x', NULL)");
+    final var repo = ctx.repositoryFor(Tag.class);
+    assertEquals("red", repo.findById("t1").orElseThrow().getColor());
+    assertEquals("red", repo.nativeQuery("SELECT * FROM t_tag", java.util.Map.of(), Tag.class).get(0).getColor());
+    assertNull(repo.list(repo.select()).get(0).getColor());
+    jdbc.update("DELETE FROM t_tag");
   }
 }

@@ -66,7 +66,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 非简单类型或 `columnDefinition` 以 `json` 开头的列按 JSON 存取（PostgreSQL 绑定为 `PGobject`，其他数据库为字符串）。
 - 注册了 `T → String` 的 `GenericConverter` Bean 的类型（如 `Scope`、`UserType`）按转换器存取，不按 `name()`。
 - 列名不要手写引号或 `[...]`，由方言统一加引号。
-- 审计字段（`createAt/updateAt/createBy/updateBy`）与租户由仓库在 `insert/update` 时自动填充。
+- 审计字段（`createAt/updateAt/createBy/updateBy`）与租户由仓库在 `insert/update` 时自动填充。`ServiceBase.save*` 总是刷新 `updateAt`，仓库 `insert` 只在为空时填充。插入时省略空值列（使用数据库默认值），`dino.spring.data.insert-null-columns=true` 时显式写入 NULL。
 - `Versioned` 实体：`update(entity)` 冲突抛 `OptimisticLockingFailureException`；`updateByIdWithVersion` 返回 false。
 - 保存语义（与原 Spring Data 一致）：`save` / `saveBatch` 主键为空时插入、否则更新，`updateById` / `updateBatchById` 只更新，没有匹配记录时均抛 `IncorrectUpdateSemanticsDataAccessException`；主键由业务指定且可能不存在时用 `saveOrUpdate` / `saveOrUpdateBatch`（upsert）或 `insert`。`beforeSaveEntity` / `beforeUpdateEntity` 钩子每个实体只调用一次。
 - 主键生成：`@GeneratedValue`（AUTO / UUID）且类型为 String / UUID 的主键在插入时为空（null 或空字符串）则由 `IdGenerator` Bean 生成（默认 UUIDv7，按时间有序，可替换）；`@GeneratedValue(strategy = IDENTITY)` 的主键交给数据库生成（列需有 DEFAULT/自增，空字符串视为未指定）并回写；数值主键由数据库自增。业务代码不要再手写 `setId(UUID.randomUUID()...)`。

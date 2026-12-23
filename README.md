@@ -55,7 +55,7 @@ java spring项目maven pom.xml配置如下：
   <parent>
     <groupId>cn.dinodev</groupId>
     <artifactId>dinodev-spring-boot-starter-parent</artifactId>
-    <version>4.2.1.1</version>
+    <version>4.2.1.2</version>
   </parent>
   <groupId>your group id</groupId>
   <artifactId>your artifact id</artifactId>

@@ -110,9 +110,11 @@ public interface LoginServiceBase<U extends User<K>, K extends Serializable> {
 
     var auth = this.newLoginAuth();
     auth.setUser(user);
+    var tenant = LoginUtils.loginTenant(user.getUserType());
+    auth.setCurrentTenant(tenant);
 
     var princ = TokenPrincaple.builder()//
-        .tenantId("")//
+        .tenantId(StringUtils.defaultString(LoginUtils.tenantId(tenant)))//
         .userId(String.valueOf(user.getId()))//
         .userType(StringUtils.defaultIfBlank(user.getUserType().getType(), ""))//
         .guid(StringUtils.defaultIfBlank(guid, ""))//

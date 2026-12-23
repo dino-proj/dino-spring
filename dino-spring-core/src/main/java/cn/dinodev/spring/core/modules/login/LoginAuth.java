@@ -4,9 +4,11 @@
 package cn.dinodev.spring.core.modules.login;
 
 import java.io.Serializable;
+import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.core.sys.token.Token;
 
@@ -29,4 +31,10 @@ public class LoginAuth<U extends User<K>, K extends Serializable> {
 
   @Schema(description = "用户的登录凭证")
   private Token authToken;
+
+  @Schema(description = "登录所在的租户，不分租户时没有该字段")
+  private Tenant currentTenant;
+
+  @Schema(description = "用户所属的所有租户，由应用按需填充")
+  private List<Tenant> tenantList;
 }

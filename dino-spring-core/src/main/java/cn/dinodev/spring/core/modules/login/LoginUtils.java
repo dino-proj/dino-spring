@@ -5,13 +5,19 @@ package cn.dinodev.spring.core.modules.login;
 
 import java.io.Serializable;
 
+import cn.dinodev.spring.commons.context.ContextHelper;
+import cn.dinodev.spring.commons.response.Status;
+import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.commons.sys.User;
+import cn.dinodev.spring.commons.sys.UserType;
+import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.core.sys.token.TokenPrincaple;
 import cn.dinodev.spring.core.sys.token.TokenService;
 import cn.dinodev.spring.core.sys.user.PasswordHashes;
 import cn.dinodev.spring.core.sys.user.UserService;
 import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 
 /**
  * 登录相关的工具方法
@@ -21,6 +27,28 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @UtilityClass
 public final class LoginUtils {
+
+  /**
+   * 登录所在的租户，取自请求路径；隶属租户的用户（{@link UserType#isTenantUser()}）必须有租户。
+   *
+   * @param userType 用户类型
+   * @return 租户，平台用户或不分租户的应用可能为 null
+   */
+  public static Tenant loginTenant(UserType userType) {
+    var tenant = ContextHelper.currentTenant();
+    Assert.isTrue(tenant != null || userType == null || !userType.isTenantUser(), Status.CODE.FAIL_TENANT_NOT_EXIST);
+    return tenant;
+  }
+
+  /**
+   * 租户ID，没有租户时为 null。
+   *
+   * @param tenant 租户
+   * @return 租户ID
+   */
+  public static String tenantId(Tenant tenant) {
+    return tenant == null ? null : tenant.getId();
+  }
 
   /**
    * 为用户生成登录令牌，填充登录认证信息，并触发登录回调
@@ -38,10 +66,12 @@ public final class LoginUtils {
   public static <U extends User<K>, K extends Serializable> LoginAuth<U, K> loginAuth(U user, String plt, String guid,
       LoginAuth<U, K> auth, TokenService tokenService, UserService<U, K> userService) {
     auth.setUser(user);
+    var tenant = loginTenant(user.getUserType());
+    auth.setCurrentTenant(tenant);
 
     String userType = user.getUserType() != null ? user.getUserType().getType() : "";
     var princ = TokenPrincaple.builder()//
-        .tenantId("")//
+        .tenantId(StringUtils.defaultString(tenantId(tenant)))//
         .userId(String.valueOf(user.getId()))//
         .userType(userType)//
         .guid(String.valueOf(guid))//

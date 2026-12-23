@@ -101,8 +101,10 @@ public interface LoginControllerBase<U extends User<K>, K extends Serializable> 
 
     var auth = this.newLoginAuth();
     auth.setUser(user);
+    var tenant = LoginUtils.loginTenant(user.getUserType());
+    auth.setCurrentTenant(tenant);
 
-    var princ = TokenPrincaple.builder()//
+    var princ = TokenPrincaple.builder().tenantId(LoginUtils.tenantId(tenant))//
         .userId(String.valueOf(user.getId()))//
         .userType(user.getUserType().getType())//
         .guid(guid).plt(plt).build();

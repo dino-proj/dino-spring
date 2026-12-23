@@ -49,7 +49,8 @@ public interface LoginByRefreshtoken<U extends User<K>, K extends Serializable>
     Assert.notNull(user, Status.CODE.FAIL_USER_NOT_EXIST);
     Assert.isTrue(Code.STATUS.OK.getName().equalsIgnoreCase(user.getStatus()), Status.CODE.FAIL_LOGIN_DENNY);
 
-    var pric = TokenPrincaple.builder().userId(body.getUserId()).userType(body.getUserType()).plt(req.getPlt())
+    var tenant = LoginUtils.loginTenant(user.getUserType());
+    var pric = TokenPrincaple.builder().tenantId(LoginUtils.tenantId(tenant)).userId(body.getUserId()).userType(body.getUserType()).plt(req.getPlt())
         .guid(req.getGuid()).build();
     var newToken = tokenService().refreshLoginToken(pric, user.getSecretKey(), body.refreshToken).orElse(null);
     Assert.notNull(newToken, Status.fail("refreshtoken失败"));
@@ -57,6 +58,7 @@ public interface LoginByRefreshtoken<U extends User<K>, K extends Serializable>
     var auth = newLoginAuth();
     auth.setUser(user);
     auth.setAuthToken(newToken);
+    auth.setCurrentTenant(tenant);
 
     return Response.success(auth);
   }

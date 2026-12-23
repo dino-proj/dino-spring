@@ -53,7 +53,14 @@ record Part(String property, PartType type) {
 
   private void applyComparison(final WhereClause<?> where, final String column, final Object value) {
     switch (type) {
-      case NOT -> where.ne(column, value);
+      // 与 Spring Data 一致：参数为 null 时查询（非）空值
+      case NOT -> {
+        if (value == null) {
+          where.isNotNull(column);
+        } else {
+          where.ne(column, value);
+        }
+      }
       case LESS_THAN -> where.lt(column, value);
       case LESS_THAN_EQUAL -> where.lte(column, value);
       case GREATER_THAN -> where.gt(column, value);
@@ -64,7 +71,7 @@ record Part(String property, PartType type) {
       case ENDING_WITH -> where.endsWith(column, text(value));
       case CONTAINING -> where.like(column, text(value));
       case NOT_CONTAINING -> where.notLike(column, text(value));
-      default -> where.eq(column, value);
+      default -> where.eqOrIsNull(column, value);
     }
   }
 

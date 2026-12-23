@@ -4,7 +4,7 @@ Guide for AI agents and contributors working in this repository. Talk to the mai
 
 ## 1. 项目概览
 
-多租户 Spring Boot 框架（Java 25，Spring Boot 4.2.x / Spring Framework 7.1，Jackson 3），数据层基于 [dino-sql-builder](../dino-sql-builder)（4.1）+ Spring JDBC，**不依赖 Spring Data**（Redis 除外）。
+多租户 Spring Boot 框架（Java 25，Spring Boot 4.2.x / Spring Framework 7.1，Jackson 3），数据层基于 [dino-sql-builder](../dino-sql-builder)（4.2）+ Spring JDBC，**不依赖 Spring Data**（Redis 除外）。
 
 | 模块 | 职责 |
 |---|---|
@@ -59,6 +59,7 @@ public interface WalletRepository extends DinoRepository<WalletEntityBase, Long>
 - 显式切换：`DataScope.runAsTenant(tenantId, ...)`；跨租户：`DataScope.runAsSystem("原因", ...)`（行级租户不过滤，插入保留实体自带租户）；异步：`DataScope.wrap(...)`，已注册 `TaskDecorator`。
 - **不要**在业务代码里手写 `eq("tenant_id", ...)` 代替作用域；需要按参数指定租户时用 `runAsTenant`。
 - JOIN / FROM / 子查询引入的其他租户表也要受限（`ScopedSqlGuard` 在执行前扫描渲染后的 SQL，未受限即抛异常）：优先连接 `selectFrom(Other.class, null)` 子查询；同租户的表关联可在 ON 中写 `o.tenant_id = t.tenant_id`（这是手写 `tenant_id` 的唯一例外）。条件写在 `OR` 中、或外连接 ON 中约束保留侧的表均无效。
+- 链式 API 的 `eq/ne/gt…(col, null)` 不匹配任何行；查询空值用 `isNull`，值可能为 null 且要匹配空值用 `eqOrIsNull`，忽略条件用 `eqIfNotNull`。派生查询的 null 参数查询空值。
 - 注意链式 API 与派生查询的空集合语义：`in(col, 空集合)` 为恒假 `1 = 0`；"为空表示不过滤"的场景用 `inIfNotEmpty`。
 
 ### 框架自带的表
@@ -76,7 +77,7 @@ public interface WalletRepository extends DinoRepository<WalletEntityBase, Long>
 - 保存语义（与原 Spring Data 一致）：`save` / `saveBatch` 主键为空时插入、否则更新，`updateById` / `updateBatchById` 只更新，没有匹配记录时均抛 `IncorrectUpdateSemanticsDataAccessException`；主键由业务指定且可能不存在时用 `saveOrUpdate` / `saveOrUpdateBatch`（upsert）或 `insert`。`beforeSaveEntity` / `beforeUpdateEntity` 钩子每个实体只调用一次。
 - 主键生成：`@GeneratedValue`（AUTO / UUID）且类型为 String / UUID 的主键在插入时为空（null 或空字符串）则由 `IdGenerator` Bean 生成（默认 UUIDv7，按时间有序，可替换）；`@GeneratedValue(strategy = IDENTITY)` 的主键交给数据库生成（列需有 DEFAULT/自增，空字符串视为未指定）并回写；数值主键由数据库自增。业务代码不要再手写 `setId(UUID.randomUUID()...)`。
 
-### SQL 构建（dino-sql-builder 4.1）
+### SQL 构建（dino-sql-builder 4.2）
 - 列名/表名/别名参数按标识符校验，任意表达式只能用 `xxxRaw`（`whereRaw`、`columnRaw/columnRawAs`、`leftJoinRaw`、`groupByRaw`、`havingRaw`、`orderByRaw`、`setRaw(col, expr, params)`）。Raw 方法只能传可信字符串，值一律用 `?` 绑定。
 - JSON 写入用 `setJsonb(col, json)` / `update().jsonb(col, ops -> ops.setPath(...))`，JSON 查询条件用 `jsonContains` / `jsonContainsAny(IfNotEmpty)`，不要手写 `?::jsonb`、`@>`。
 - 链式条件一律 AND；OR 只能写在分组里：`anyOf(g -> g.eq(a, 1).like(b, kw))` 生成 `(a = ? OR b LIKE ?)`，`allOf` 生成 AND 分组，可嵌套；HAVING 用 `havingAnyOf/havingAllOf`。分组内不能用 `scope*`。
@@ -106,6 +107,7 @@ public interface WalletRepository extends DinoRepository<WalletEntityBase, Long>
 
 ## 6. 认证
 
+- 登录接口只有一套（`LoginByMobile`、`LoginByUserName`、`LoginByRefreshtoken`），租户取自请求上下文（`LoginUtils.loginTenant`），不要再为租户单独写一版。
 - token 解析在 `dino-spring-core` 的 `security/DinoAuthSessionResolver`：优先 `Authorization: Bearer <princ>;<token>`，其次自定义头部（`dino.spring.security.auth-header-name`，默认 `D-auth-token`）；`bearer-enabled: false` 可关闭 Bearer。
 - 租户用户的会话绑定租户（`AuthSession.getBoundTenantId()`），由 `TenantSupportInterceptor` 与路径中的 `tenant_id` 比对。
 - token 入库有明文与 `sha256:` 摘要两种格式（`TokenSecrets`），密码有历史 HMAC-SHA1 与 `pbkdf2-sha256$` 两种（`PasswordHashes`）：必须同时兼容，带前缀的值不能与请求中的值直接比较；按 token 查询用 `TokenService.findByToken`，不要直接 `eq("token", ...)`。新格式默认不写入（滚动发布时旧节点不识别）。

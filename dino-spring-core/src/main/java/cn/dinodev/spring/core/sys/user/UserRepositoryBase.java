@@ -84,6 +84,6 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
         || entityMeta().findColumn(COLUMN_TENANT_ID).isEmpty()) {
       return sql;
     }
-    return sql.eq(column(COLUMN_TENANT_ID), DataScope.currentTenantId().orElse(null));
+    return sql.eqOrIsNull(column(COLUMN_TENANT_ID), DataScope.currentTenantId().orElse(null));
   }
 }

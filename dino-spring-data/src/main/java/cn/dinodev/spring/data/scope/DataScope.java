@@ -57,7 +57,22 @@ public final class DataScope {
     });
   }
 
+  /** 应用是否允许没有租户，见 {@link #setTenantOptional(boolean)}。 */
+  private static volatile boolean tenantOptional;
+
   private DataScope() {
+  }
+
+  /**
+   * 设置没有租户时的处理方式，由配置 {@code dino.spring.data.tenant-optional} 在启动时调用。
+   *
+   * <p>默认 false：没有租户时访问租户实体抛 {@link MissingTenantException}。不使用多租户的应用设为 true，
+   * 没有租户时等同系统作用域（不按租户过滤）；有租户时隔离规则不变。多租户应用不要开启。
+   *
+   * @param optional 是否允许没有租户
+   */
+  public static void setTenantOptional(final boolean optional) {
+    tenantOptional = optional;
   }
 
   /**
@@ -142,7 +157,7 @@ public final class DataScope {
    */
   public static boolean isSystem() {
     final Frame top = FRAMES.get().peek();
-    return top != null && top.system();
+    return top == null ? tenantOptional && currentTenantId().isEmpty() : top.system();
   }
 
   /**

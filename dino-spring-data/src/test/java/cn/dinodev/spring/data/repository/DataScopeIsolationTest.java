@@ -730,4 +730,21 @@ class DataScopeIsolationTest {
     assertNull(repo.list(repo.select()).get(0).getColor());
     jdbc.update("DELETE FROM t_tag");
   }
+
+  @Test
+  @DisplayName("tenantOptional：没有租户时等同系统作用域，有租户时仍然隔离；默认拒绝")
+  void tenantOptional() {
+    assertThrows(MissingTenantException.class, () -> notes.findById(noteA.getId()));
+    DataScope.setTenantOptional(true);
+    try {
+      assertEquals(2, notes.findAll().size());
+      final var untenanted = notes.insert(new Note("no tenant"));
+      assertNull(untenanted.getTenantId());
+      assertEquals(1, DataScope.runAsTenant("ta", () -> notes.findAll()).size());
+      assertTrue(DataScope.runAsTenant("ta", () -> notes.findById(noteB.getId())).isEmpty());
+    } finally {
+      DataScope.setTenantOptional(false);
+    }
+    assertThrows(IllegalArgumentException.class, () -> accounts.findById(null));
+  }
 }

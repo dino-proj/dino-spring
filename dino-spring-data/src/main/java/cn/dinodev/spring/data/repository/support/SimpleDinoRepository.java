@@ -451,7 +451,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
 
   @Override
   public Optional<T> findById(final K id) {
-    Objects.requireNonNull(id, "id");
+    org.springframework.util.Assert.notNull(id, "id must not be null");
     final SqlFragment fragment = build(select().eq(idRef(), id));
     return Optional.ofNullable(org.springframework.dao.support.DataAccessUtils.singleResult(
         ctx.jdbc().query(fragment.sql(), ctx.rowMappers().forEntity(entityType), params(fragment))));
@@ -467,7 +467,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
 
   @Override
   public boolean existsById(final K id) {
-    Objects.requireNonNull(id, "id");
+    org.springframework.util.Assert.notNull(id, "id must not be null");
     return exists(select().eq(idRef(), id));
   }
 
@@ -723,7 +723,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   }
 
   private UpdateSqlBuilder updateByIdSql(final K id, final Map<String, ?> values) {
-    Objects.requireNonNull(id, "id");
+    org.springframework.util.Assert.notNull(id, "id must not be null");
     if (values == null || values.isEmpty()) {
       throw new IllegalArgumentException("values cannot be empty");
     }
@@ -758,13 +758,13 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
 
   @Override
   public boolean updateStatusById(final K id, final String status) {
-    Objects.requireNonNull(id, "id");
+    org.springframework.util.Assert.notNull(id, "id must not be null");
     return execute(update().set(column(EntityMeta.STATUS_COLUMN), status).eq(idRef(), id)) == 1;
   }
 
   @Override
   public boolean deleteById(final K id) {
-    Objects.requireNonNull(id, "id");
+    org.springframework.util.Assert.notNull(id, "id must not be null");
     return deleteWhere(w -> w.eq(idRef(), id)) == 1;
   }
 

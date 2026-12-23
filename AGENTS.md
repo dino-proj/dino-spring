@@ -55,7 +55,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 行级租户 `TenantRowEntity`：读/改/删自动 `scopeEq(tenant_id)`（`OR` 无法绕过），插入强制写入当前租户；禁止在 UPDATE 中改租户列、禁止会覆盖已有行的 upsert。
 - 表级 `TenantTableEntity` → `<table>_<tenantId>`；schema 级 `TenantSchemaEntity` → `"<tenantId>"."<table>"`；租户 ID 必须匹配 `[A-Za-z0-9_]{1,48}`，命名策略可通过 `TenantNaming` Bean 替换。
 - 逻辑删除 `LogicalDelete`：读/改追加 `status <> 'deleted'`，`deleteById/deleteWhere` 改为更新状态；`withDeleted()` 可查已删除数据，租户隔离不变。
-- 租户来源：请求中 `TenantSupportInterceptor` 从 `/{tenant_id}` 写入 `DinoContext`；没有租户时访问租户实体抛 `MissingTenantException`。
+- 租户来源：请求中 `TenantSupportInterceptor` 从 `/{tenant_id}` 写入 `DinoContext`；没有租户时访问租户实体抛 `MissingTenantException`。不使用多租户的应用可设 `dino.spring.data.tenant-optional=true`（无租户时等同系统作用域），默认关闭，多租户应用不得开启。
 - 显式切换：`DataScope.runAsTenant(tenantId, ...)`；跨租户：`DataScope.runAsSystem("原因", ...)`（行级租户不过滤，插入保留实体自带租户）；异步：`DataScope.wrap(...)`，已注册 `TaskDecorator`。
 - **不要**在业务代码里手写 `eq("tenant_id", ...)` 代替作用域；需要按参数指定租户时用 `runAsTenant`。
 - JOIN / FROM / 子查询引入的其他租户表也要受限（`ScopedSqlGuard` 在执行前扫描渲染后的 SQL，未受限即抛异常）：优先连接 `selectFrom(Other.class, null)` 子查询；同租户的表关联可在 ON 中写 `o.tenant_id = t.tenant_id`（这是手写 `tenant_id` 的唯一例外）。条件写在 `OR` 中、或外连接 ON 中约束保留侧的表均无效。

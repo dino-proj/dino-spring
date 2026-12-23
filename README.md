@@ -75,6 +75,8 @@ java spring项目maven pom.xml配置如下：
 
 - **插入空值列**：新增 `dino.spring.data.insert-null-columns`（默认 false，省略空值列，由数据库默认值填充）。从 3.x 迁移、需要保持原来显式写入 NULL 的行为时设为 true。
 - **读取空值列**：`findById` 与原生 SQL 读取实体时，值为 NULL 的列保留字段声明的默认值（与 Spring Data 一致），4.2.1.2 会覆盖为 null；构建器查询（`list` / `findFirst` 等）与 VO 不变，仍返回 null。
+- **不使用多租户的应用**：新增 `dino.spring.data.tenant-optional`（默认 false）。设为 true 时，没有租户的情况下访问租户实体（异步任务、角色等）不再抛 `MissingTenantException`，等同系统作用域；有租户时隔离不变。多租户应用不要开启。
+- **主键为 null**：`findById` 等抛 `IllegalArgumentException`（返回参数错误），4.2.1.2 为 `NullPointerException`。
 - **更新时间**：`ServiceBase.save` / `saveBatch` / `saveOrUpdate` 新增记录时也会刷新 `updateAt`（4.2.1.2 只在为空时赋值，由其他实体复制而来的记录会带入旧时间）；需要保留原值时直接调用仓库的 `insert` / `insertAll`。
 
 ### 4.2.1.2（相对 4.2.1.1，含不兼容变更）

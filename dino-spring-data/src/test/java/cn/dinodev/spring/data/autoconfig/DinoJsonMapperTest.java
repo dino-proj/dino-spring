@@ -10,10 +10,12 @@ import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import tools.jackson.databind.json.JsonMapper;
 
+@SpringJUnitConfig(DinoDataAutoConfiguration.class)
 @DisplayName("框架 JsonMapper 约定")
 class DinoJsonMapperTest {
 
@@ -22,8 +24,8 @@ class DinoJsonMapperTest {
     public int count;
   }
 
-  private final JsonMapper mapper = new DinoDataAutoConfiguration()
-      .jsonMapper(new DefaultListableBeanFactory().getBeanProvider(JsonMapper.Builder.class));
+  @Autowired
+  private JsonMapper mapper;
 
   @Test
   @DisplayName("Date 输出毫秒时间戳、属性 snake_case")

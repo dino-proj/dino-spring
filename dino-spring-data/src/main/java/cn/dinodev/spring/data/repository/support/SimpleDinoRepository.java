@@ -254,6 +254,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   private SqlFragment build(final SqlBuilder sql) {
     ScopedBuilders.requireScoped(sql);
     final SqlFragment fragment = sql.build();
+    ScopedBuilders.requireScopedTables(sql, fragment, ctx.tenantNaming());
     if (log.isDebugEnabled()) {
       log.debug("SQL: {}\nPARAMS: {}", fragment.sql(), fragment.params());
     }
@@ -327,6 +328,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   public long count(final SelectSqlBuilder sql) {
     ScopedBuilders.requireScoped(sql);
     final SqlFragment fragment = sql.buildCount();
+    ScopedBuilders.requireScopedTables(sql, fragment, ctx.tenantNaming());
     final Long count = ctx.jdbc().queryForObject(fragment.sql(), Long.class, params(fragment));
     return count == null ? 0 : count;
   }
@@ -605,8 +607,17 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
         base.setCreateBy(currentUserRef());
       }
     }
+    initVersion(entity);
     if (meta.getTenantLevel() == cn.dinodev.spring.data.domain.TenantLevel.ROW) {
       assignTenant(entity);
+    }
+  }
+
+  /** Versioned 实体的版本为空时置 0：省略该列会写入数据库默认值而实体中仍为 null，后续 update 必然冲突。 */
+  private void initVersion(final T entity) {
+    if (meta.isVersioned()) {
+      meta.findColumn(EntityMeta.VERSION_COLUMN).filter(version -> version.get(entity) == null)
+          .ifPresent(version -> version.set(entity, ctx.codec().convert(0L, version.javaType())));
     }
   }
 

@@ -8,7 +8,10 @@ import java.util.Locale;
 import cn.dinodev.spring.data.domain.TenantLevel;
 import cn.dinodev.spring.data.meta.EntityMeta;
 import cn.dinodev.spring.data.scope.DataScope;
+import cn.dinodev.spring.data.scope.ScopedSqlGuard;
+import cn.dinodev.spring.data.scope.TenantNaming;
 import cn.dinodev.sql.SqlBuilder;
+import cn.dinodev.sql.SqlFragment;
 import cn.dinodev.sql.builder.InsertSqlBuilder;
 import cn.dinodev.sql.builder.SetClause;
 
@@ -54,6 +57,16 @@ final class ScopedBuilders {
       throw new IllegalStateException("INSERT ... ON CONFLICT DO UPDATE on " + origin.getTableName()
           + " could overwrite rows outside the data scope; use DataScope.runAsSystem(...) explicitly");
     }
+  }
+
+  /** 校验渲染后的 SQL 中通过 JOIN / FROM / 子查询引入的租户表也限制在当前租户内。 */
+  static void requireScopedTables(final SqlBuilder builder, final SqlFragment fragment, final TenantNaming naming) {
+    if (DataScope.isSystem()) {
+      return;
+    }
+    final EntityMeta origin = ISSUED.get(builder);
+    final String exempt = origin != null && origin.getTenantLevel() == TenantLevel.NOT ? origin.getTableName() : null;
+    ScopedSqlGuard.check(fragment.sql(), fragment.params(), naming, exempt);
   }
 
   private static boolean isInsertPreset(final SqlBuilder builder) {

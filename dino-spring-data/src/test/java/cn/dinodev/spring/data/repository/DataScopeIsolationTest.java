@@ -243,6 +243,117 @@ class DataScopeIsolationTest {
   }
 
   @Nested
+  @DisplayName("JOIN / 子查询引入的租户表")
+  class JoinedTenantTables {
+
+    private void account(final String id) {
+      final Account account = new Account();
+      account.setId(id);
+      account.setBalance(1L);
+      accounts.insert(account);
+    }
+
+    @Test
+    @DisplayName("连接租户表而没有租户条件时拒绝执行，查询、计数、分页、修改一致")
+    void unscopedJoinRejected() {
+      account("x");
+      DataScope.runAsTenant("ta", () -> {
+        final var joined = notes.select("t").crossJoin("t_note", "o").column("o.title");
+        assertThrows(IllegalStateException.class, () -> notes.queryList(joined, String.class));
+        assertThrows(IllegalStateException.class, () -> notes.queryFirst(joined, String.class));
+        assertThrows(IllegalStateException.class, () -> notes.count(joined));
+        assertThrows(IllegalStateException.class, () -> notes.page(joined, PageRequest.of(0, 1)));
+        final var raw = SelectSqlBuilder.create(notes.dialect(), "t_note");
+        assertThrows(IllegalStateException.class,
+            () -> notes.list(notes.select("t").innerJoinRaw(raw, "o", "1 = 1")));
+        assertThrows(IllegalStateException.class,
+            () -> accounts.count(accounts.select("a").existsRaw("SELECT 1 FROM t_note n WHERE n.title = a.id")));
+        assertThrows(IllegalStateException.class, () -> accounts.execute(
+            accounts.update().set("balance", 0).existsRaw("SELECT 1 FROM t_note n WHERE n.title = 'same'")));
+        assertThrows(IllegalStateException.class,
+            () -> accounts.queryList(accounts.select("a").crossJoin("t_ledger_tb", "l"), Map.class));
+        assertThrows(IllegalStateException.class,
+            () -> accounts.queryList(accounts.select("a").crossJoin("tb.t_profile", "p"), Map.class));
+      });
+      assertThrows(MissingTenantException.class,
+          () -> accounts.queryList(accounts.select("a").crossJoin("t_note", "o"), Map.class));
+      assertEquals(2, DataScope.runAsSystem("test: cross tenant join",
+          () -> accounts.count(accounts.select("a").crossJoin("t_note", "o"))));
+    }
+
+    @Test
+    @DisplayName("带租户条件的连接与 selectFrom 子查询可正常执行，且只返回本租户数据")
+    void scopedJoinAllowed() {
+      account("x");
+      DataScope.runAsTenant("ta", () -> {
+        assertEquals(List.of(noteA.getId()), notes.queryList(notes.select("t")
+            .leftJoinRaw("t_note", "o", "o.title = t.title AND o.tenant_id = t.tenant_id").column("o.id"), Long.class));
+        assertEquals(1, accounts.count(accounts.select("a")
+            .innerJoinRaw(accounts.selectFrom(Note.class, null), "o", "1 = 1")));
+        assertEquals(1, accounts.count(accounts.select("a").crossJoin("t_note", "o").eq("o.tenant_id", "ta")));
+        assertEquals(0, accounts.count(accounts.select("a").crossJoin("t_ledger_ta", "l")));
+        assertEquals(0, accounts.count(accounts.select("a").crossJoin("ta.t_profile", "p")));
+      });
+    }
+
+    private void check(final String sql, final Object... params) {
+      DataScope.runAsTenant("ta", () -> cn.dinodev.spring.data.scope.ScopedSqlGuard.check(sql, List.of(params),
+          cn.dinodev.spring.data.scope.TenantNaming.defaults(), null));
+    }
+
+    @Test
+    @DisplayName("受限的语法形式")
+    void acceptedForms() {
+      for (String sql : List.of(
+          "SELECT t_note FROM t_account WHERE id = 'FROM t_note' -- FROM t_note",
+          "SELECT * FROM \"T_NOTE\" WHERE \"tenant_id\" = 'ta'",
+          "SELECT * FROM t_account a, t_note n WHERE (n.tenant_id = 'ta' AND n.id = 1) AND (a.id = 'x' OR a.id = 'y')",
+          "SELECT * FROM t_note t LEFT JOIN t_note o ON LEFT(o.title, 1) = 'x' AND o.tenant_id = t.tenant_id "
+              + "WHERE t.tenant_id = 'ta'",
+          "SELECT * FROM t_account a LEFT JOIN (t_note n JOIN t_account b ON b.id = n.title) ON n.tenant_id = 'ta'",
+          "SELECT * FROM t_note t WHERE t.tenant_id = 'ta' AND EXISTS "
+              + "(SELECT 1 FROM t_note o WHERE o.tenant_id = t.tenant_id)",
+          "WITH t_note AS (SELECT * FROM t_account) SELECT * FROM t_note",
+          "SELECT id FROM t_note WHERE tenant_id = 'ta' UNION (SELECT id FROM t_note WHERE tenant_id = 'ta')",
+          "SELECT EXTRACT(YEAR FROM create_at) FROM t_account WHERE id IS DISTINCT FROM t_note")) {
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> check(sql), sql);
+      }
+      check("SELECT * FROM t_account WHERE id = ? AND data ?? 'k' AND EXISTS (SELECT 1 FROM t_note WHERE tenant_id = ?)",
+          "x", "ta");
+    }
+
+    @Test
+    @DisplayName("未受限的语法形式：其他租户的值、OR、外连接保留侧、CTE 内部、UNION 分支、嵌套子查询")
+    void rejectedForms() {
+      for (String sql : List.of(
+          "SELECT * FROM t_note WHERE tenant_id = 'tb'",
+          "SELECT * FROM t_note WHERE tenant_id <> 'ta'",
+          "SELECT * FROM t_note WHERE NOT (tenant_id = 'ta')",
+          "SELECT * FROM t_note WHERE tenant_id = 'ta' OR 1 = 1",
+          "SELECT * FROM t_note WHERE (tenant_id = 'ta' OR 1 = 1) AND id = 1",
+          "SELECT * FROM t_note WHERE CASE WHEN 1 = 0 AND tenant_id = 'ta' AND 1 = 1 THEN FALSE ELSE TRUE END",
+          "SELECT * FROM t_account a, t_note",
+          "SELECT * FROM t_note t JOIN t_note o ON o.tenant_id = o.tenant_id WHERE t.tenant_id = 'ta'",
+          "SELECT * FROM t_note t JOIN t_note o ON o.title = t.title WHERE t.tenant_id = 'ta'",
+          "SELECT * FROM t_note o LEFT JOIN t_account a ON o.tenant_id = 'ta'",
+          "SELECT * FROM t_account a RIGHT JOIN t_note o ON o.tenant_id = 'ta'",
+          "SELECT * FROM t_account a FULL JOIN t_note o ON o.tenant_id = 'ta'",
+          "WITH t_note AS (SELECT * FROM t_note) SELECT * FROM t_note",
+          "SELECT id FROM t_note WHERE tenant_id = 'ta' UNION SELECT id FROM t_note",
+          "SELECT * FROM t_account WHERE id IN (SELECT title FROM (SELECT * FROM public.t_note) x)",
+          "SELECT (SELECT max(title) FROM t_note), id FROM t_account",
+          "UPDATE t_account SET balance = 0 FROM t_note n WHERE n.title = id",
+          "DELETE FROM t_account USING t_note n WHERE n.title = id",
+          "SELECT * FROM t_ledger",
+          "SELECT * FROM t_profile")) {
+        assertThrows(IllegalStateException.class, () -> check(sql), sql);
+      }
+      assertThrows(IllegalStateException.class,
+          () -> check("SELECT * FROM t_note WHERE title = ? AND tenant_id = ?", "ta", "tb"));
+    }
+  }
+
+  @Nested
   @DisplayName("原生 SQL")
   class NativeSql {
 
@@ -368,6 +479,24 @@ class DataScopeIsolationTest {
       assertEquals(36, empty.getId().length());
       account("given", 3L);
       assertNotNull(accounts.getById("given"));
+    }
+
+    @Test
+    @DisplayName("Versioned 实体插入时版本为空则置 0，可直接继续更新")
+    void versionInitializedOnInsert() {
+      final Account single = new Account();
+      single.setBalance(1L);
+      accounts.insert(single);
+      final Account batch = new Account();
+      batch.setBalance(1L);
+      accounts.insertAll(List.of(batch));
+      for (Account account : List.of(single, batch)) {
+        assertEquals(0L, account.getVersion());
+        assertEquals(0L, accounts.getById(account.getId()).getVersion());
+        account.setBalance(2L);
+        assertTrue(accounts.update(account));
+        assertEquals(1L, accounts.getById(account.getId()).getVersion());
+      }
     }
 
     @Test

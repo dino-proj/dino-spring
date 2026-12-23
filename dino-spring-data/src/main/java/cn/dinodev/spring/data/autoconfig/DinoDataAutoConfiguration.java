@@ -4,7 +4,6 @@
 package cn.dinodev.spring.data.autoconfig;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -30,6 +29,7 @@ import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.json.JsonDiscriminatorModule;
 import cn.dinodev.spring.data.meta.ConvertibleTypes;
 import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -41,10 +41,10 @@ import lombok.extern.slf4j.Slf4j;
 @Configuration
 @ImportAutoConfiguration(DinoCommonsAutoConfiguration.class)
 @AutoConfigureAfter(DinoCommonsAutoConfiguration.class)
+@RequiredArgsConstructor
 public class DinoDataAutoConfiguration {
 
-  @Autowired
-  private ContextHelper contextHelper;
+  private final ContextHelper contextHelper;
 
   /**
    * 检查必要的依赖项是否正确初始化

@@ -15,12 +15,12 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
-public class LayoutService extends ServiceBase<LayoutEntity, Long> {
+public class LayoutService extends ServiceBase<LayoutEntityBase, Long> {
 
   private final LayoutRepository layoutRepository;
 
   @Override
-  public DinoRepository<LayoutEntity, Long> repository() {
+  public DinoRepository<LayoutEntityBase, Long> repository() {
     return layoutRepository;
   }
 }

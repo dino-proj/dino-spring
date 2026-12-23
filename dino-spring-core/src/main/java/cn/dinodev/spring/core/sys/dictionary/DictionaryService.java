@@ -15,7 +15,7 @@ import cn.dinodev.spring.core.service.Service;
  * @author Cody Lu
  */
 
-public interface DictionaryService extends Service<DictionaryEntity, Long> {
+public interface DictionaryService extends Service<DictionaryEntityBase, Long> {
 
   /***
    * 获取对应类型的键值对
@@ -23,7 +23,7 @@ public interface DictionaryService extends Service<DictionaryEntity, Long> {
    * @param field 要获取的字典字段名
    * @return
    */
-  List<DictItemEntity> getKeyValueList(String key);
+  List<DictItemEntityBase> getKeyValueList(String key);
 
   /**
   * 添加字典定义及其子项

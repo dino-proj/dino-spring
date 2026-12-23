@@ -12,12 +12,12 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
-public class WalletBillService extends ServiceBase<WalletBillEntity, Long> {
+public class WalletBillService extends ServiceBase<WalletBillEntityBase, Long> {
 
   private final WalletBillRepository walletBillRepository;
 
   @Override
-  public DinoRepository<WalletBillEntity, Long> repository() {
+  public DinoRepository<WalletBillEntityBase, Long> repository() {
     return walletBillRepository;
   }
 }

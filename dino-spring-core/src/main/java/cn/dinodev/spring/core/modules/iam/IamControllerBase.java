@@ -75,7 +75,7 @@ public interface IamControllerBase<UK extends Serializable> {
   @CheckPermission("sys.iam:grant")
   default PageResponse<RoleVo> listUserRoles(Tenant tenant, String utype, UK uid,
       PageReq page) {
-    Page<RoleVo> userRoles = iamService().listUserRoles(tenant.getId(), utype, uid.toString(), page.pageable());
+    Page<RoleVo> userRoles = iamService().listUserRoles(Tenant.idOf(tenant), utype, uid.toString(), page.pageable());
     return PageResponse.success(userRoles);
   }
 
@@ -95,7 +95,7 @@ public interface IamControllerBase<UK extends Serializable> {
   @CheckPermission("sys.iam:grant")
   default Response<Integer> grantRoles(Tenant tenant, String utype, UK uid,
       @RequestBody PostBody<List<Long>> req) {
-    var result = iamService().grantRoles(tenant.getId(), utype, uid.toString(), req.getBody());
+    var result = iamService().grantRoles(Tenant.idOf(tenant), utype, uid.toString(), req.getBody());
     return Response.success(result);
   }
 
@@ -115,7 +115,7 @@ public interface IamControllerBase<UK extends Serializable> {
   @CheckPermission("sys.iam:grant")
   default Response<Integer> revokeRoles(Tenant tenant, String utype, UK uid,
       @RequestBody PostBody<List<Long>> req) {
-    var result = iamService().revokeRoles(tenant.getId(), utype, uid.toString(), req.getBody());
+    var result = iamService().revokeRoles(Tenant.idOf(tenant), utype, uid.toString(), req.getBody());
     return Response.success(result);
   }
 

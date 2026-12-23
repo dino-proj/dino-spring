@@ -16,12 +16,12 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class AuditLogService extends ServiceBase<AuditLogEntity, Long> {
+public class AuditLogService extends ServiceBase<AuditLogEntityBase, Long> {
 
   private final AuditLogRepository auditLogRepository;
 
   @Override
-  public DinoRepository<AuditLogEntity, Long> repository() {
+  public DinoRepository<AuditLogEntityBase, Long> repository() {
     return auditLogRepository;
   }
 

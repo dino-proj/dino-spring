@@ -5,15 +5,17 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.FieldNameConstants;
-import cn.dinodev.spring.data.domain.TenantRowEntityBase;
+import cn.dinodev.spring.data.domain.EntityBase;
 import cn.dinodev.spring.data.domain.Versioned;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
+import jakarta.persistence.MappedSuperclass;
 
 /**
+ * 钱包实体基类，应用继承后对应的仓库与服务才可用，表名约定为 {@code sys_wallet}。
+ * <p>
+ * 需要按租户隔离时再实现 {@link cn.dinodev.spring.data.domain.TenantRowEntity}，不实现则所有数据共用。
+ * 建议的索引：唯一索引 owner_id,type。
  *
  * @author Cody Lu
  * @date 2022-03-01 20:54:29
@@ -23,10 +25,8 @@ import jakarta.persistence.Table;
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @FieldNameConstants
-@Entity
-@Table(name = "sys_wallet", indexes = {
-    @Index(name = "uniq_ownerId_type", columnList = "owner_id,type", unique = true) })
-public class WalletEntity extends TenantRowEntityBase<Long> implements Versioned {
+@MappedSuperclass
+public abstract class WalletEntityBase extends EntityBase<Long> implements Versioned {
 
   @Schema(description = "钱包Owner Id")
   @Column(name = "owner_id", nullable = false)

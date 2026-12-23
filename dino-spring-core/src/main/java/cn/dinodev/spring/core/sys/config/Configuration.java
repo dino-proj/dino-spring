@@ -7,7 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.MappedSuperclass;
 
 import cn.dinodev.spring.commons.Scope;
-import cn.dinodev.spring.data.domain.TenantRowEntityBase;
+import cn.dinodev.spring.data.domain.EntityBase;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -25,7 +25,7 @@ import lombok.experimental.FieldNameConstants;
 @Accessors(chain = true)
 @FieldNameConstants
 @MappedSuperclass
-public class Configuration extends TenantRowEntityBase<Long> {
+public abstract class Configuration extends EntityBase<Long> {
 
   @Column(name = "scope", nullable = false)
   private Scope scope;

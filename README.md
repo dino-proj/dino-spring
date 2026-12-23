@@ -75,7 +75,24 @@ java spring项目maven pom.xml配置如下：
 
 - **插入空值列**：新增 `dino.spring.data.insert-null-columns`（默认 false，省略空值列，由数据库默认值填充）。从 3.x 迁移、需要保持原来显式写入 NULL 的行为时设为 true。
 - **读取空值列**：`findById` 与原生 SQL 读取实体时，值为 NULL 的列保留字段声明的默认值（与 Spring Data 一致），4.2.1.2 会覆盖为 null；构建器查询（`list` / `findFirst` 等）与 VO 不变，仍返回 null。
-- **不使用多租户的应用**：新增 `dino.spring.data.tenant-optional`（默认 false）。设为 true 时，没有租户的情况下访问租户实体（异步任务、角色等）不再抛 `MissingTenantException`，等同系统作用域；有租户时隔离不变。多租户应用不要开启。
+- **框架自带的表由应用定义实体（不兼容）**：`TokenEntity`、`RoleEntity`、`UserRoleEntity`、`PermissionEntity`、`ScopeEntity`、`TaskEntity`、`DictionaryEntity`、`DictItemEntity`、`AuditLogEntity`、`LayoutEntity`、`PageEntity`、`WalletEntity`、`WalletBillEntity` 改为抽象基类 `XxxEntityBase`，`Configuration` 改为抽象类且不再自带租户。应用用到哪个模块就定义对应的实体，仓库与服务自动绑定，无需再写；是否分租户由实体决定：
+
+  ```java
+  // 所有数据共用
+  @Table(name = "iam_role")
+  public class RoleEntity extends RoleEntityBase {}
+
+  // 按租户隔离
+  @Data
+  @EqualsAndHashCode(callSuper = true)
+  @Table(name = "iam_role")
+  public class RoleEntity extends RoleEntityBase implements TenantRowEntity {
+    private String tenantId;
+  }
+  ```
+
+  实体放在 `@EnableDinoDataJdbc` 的扫描范围内。同一基类有多个具体实体时启动失败；没有定义时对应的仓库一经调用就抛异常并提示缺少的基类。同一应用中可以部分实体分租户、部分不分。升级方法：多租户应用按第二种写法补齐用到的实体；`tenant_id` 列不允许为空、又不分租户的历史表，把该列作为普通字段保留并给默认值。
+- **按租户参数查询的方法**：新增 `DinoRepository.inTenant(tenantId, ...)`，实体不分租户时忽略 `tenantId`（可为空）。`UserRepositoryBase`、`UserRoleRepository` 等使用该方法。
 - **主键为 null**：`findById` 等抛 `IllegalArgumentException`（返回参数错误），4.2.1.2 为 `NullPointerException`。
 - **更新时间**：`ServiceBase.save` / `saveBatch` / `saveOrUpdate` 新增记录时也会刷新 `updateAt`（4.2.1.2 只在为空时赋值，由其他实体复制而来的记录会带入旧时间）；需要保留原值时直接调用仓库的 `insert` / `insertAll`。
 

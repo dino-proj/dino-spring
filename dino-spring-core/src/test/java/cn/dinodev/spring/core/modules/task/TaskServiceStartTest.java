@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import cn.dinodev.spring.commons.utils.AsyncWorker;
+import cn.dinodev.spring.core.it.TenantEntities.TaskEntity;
 import cn.dinodev.spring.core.modules.task.impl.TaskServiceImpl;
 import cn.dinodev.spring.data.domain.IdService;
 import cn.dinodev.spring.data.scope.DataScope;
@@ -40,9 +41,10 @@ class TaskServiceStartTest {
   void setUp() {
     entity.setId("t1");
     when(ids.genUUID()).thenReturn("t1");
+    when(repository.entityClass()).thenAnswer(call -> TaskEntity.class);
     when(repository.insert(any())).thenAnswer(call -> call.getArgument(0));
     when(repository.getById("t1")).thenReturn(entity);
-    when(repository.update(any())).thenAnswer(call -> statuses.add(((TaskEntity) call.getArgument(0)).getStatus()));
+    when(repository.update(any())).thenAnswer(call -> statuses.add(((TaskEntityBase) call.getArgument(0)).getStatus()));
     doAnswer(call -> submitted.add(call.getArgument(0))).when(worker).exec(any(Runnable.class));
   }
 

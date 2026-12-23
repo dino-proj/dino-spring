@@ -13,7 +13,7 @@ import cn.dinodev.spring.commons.context.ContextPropagation;
 import cn.dinodev.spring.commons.utils.AsyncWorker;
 import cn.dinodev.spring.commons.utils.TaskObserver;
 import cn.dinodev.spring.core.entity.Code;
-import cn.dinodev.spring.core.modules.task.TaskEntity;
+import cn.dinodev.spring.core.modules.task.TaskEntityBase;
 import cn.dinodev.spring.core.modules.task.TaskRepository;
 import cn.dinodev.spring.core.modules.task.TaskService;
 import cn.dinodev.spring.core.modules.task.TaskVo;
@@ -36,7 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements TaskService {
+public class TaskServiceImpl extends ServiceBase<TaskEntityBase, String> implements TaskService {
 
   private final TaskRepository taskRepository;
 
@@ -45,7 +45,7 @@ public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements 
   private final AsyncWorker asyncWorker;
 
   @Override
-  public DinoRepository<TaskEntity, String> repository() {
+  public DinoRepository<TaskEntityBase, String> repository() {
     return taskRepository;
   }
 
@@ -57,39 +57,36 @@ public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements 
   @Override
   public TaskVo runTask(@Nonnull String name, @Nullable Duration timeout,
       @Nonnull Predicate<TaskObserver> task) {
-    var taskEntity = TaskEntity.builder()
-        .id(idService.genUUID())
-        .taskName(name)
-        .taskProgress(0)
-        .taskTimeout(timeout == null ? -1L : timeout.toMillis())
-        .status(Code.TASK.INIT.getName())
-        .build();
-    taskEntity = this.taskRepository.insert(taskEntity);
-    startTask(taskEntity, timeout, task);
-
-    return projection(TaskVo.class, taskEntity);
+    return createAndStart(newTask(name, timeout), timeout, task);
 
   }
 
   @Override
   public TaskVo runStepTask(String name, int totalSteps, Duration timeout, Predicate<TaskObserver> task) {
 
-    var taskEntity = TaskEntity.builder()
-        .id(idService.genUUID())
-        .taskName(name)
-        .taskSteps(totalSteps)
-        .taskCurrentStep(1)
-        .taskProgress(0)
-        .taskTimeout(timeout == null ? -1L : timeout.toMillis())
-        .status(Code.TASK.INIT.getName())
-        .build();
-    taskEntity = this.taskRepository.insert(taskEntity);
-    startTask(taskEntity, timeout, task);
+    var taskEntity = newTask(name, timeout);
+    taskEntity.setTaskSteps(totalSteps);
+    taskEntity.setTaskCurrentStep(1);
+    return createAndStart(taskEntity, timeout, task);
+  }
 
+  private TaskEntityBase newTask(String name, Duration timeout) {
+    var taskEntity = newEntity();
+    taskEntity.setId(idService.genUUID());
+    taskEntity.setTaskName(name);
+    taskEntity.setTaskProgress(0);
+    taskEntity.setTaskTimeout(timeout == null ? -1L : timeout.toMillis());
+    taskEntity.setStatus(Code.TASK.INIT.getName());
+    return taskEntity;
+  }
+
+  private TaskVo createAndStart(TaskEntityBase newTask, Duration timeout, Predicate<TaskObserver> task) {
+    var taskEntity = this.taskRepository.insert(newTask);
+    startTask(taskEntity, timeout, task);
     return projection(TaskVo.class, taskEntity);
   }
 
-  private void startTask(TaskEntity taskEntity, Duration timeout, Predicate<TaskObserver> task) {
+  private void startTask(TaskEntityBase taskEntity, Duration timeout, Predicate<TaskObserver> task) {
     var taskObserver = new TaskObserverImpl(taskEntity.getId(), timeout);
 
     // 在调用时捕获上下文：事务提交后 DataScope 等作用域可能已经退出
@@ -122,9 +119,9 @@ public class TaskServiceImpl extends ServiceBase<TaskEntity, String> implements 
 
   @Override
   public long updateStatusById(String id, String taskStatus) {
-    TaskEntity entity = getById(id);
+    TaskEntityBase entity = getById(id);
     entity.setStatus(taskStatus);
-    TaskEntity updateById = updateById(entity);
+    TaskEntityBase updateById = updateById(entity);
     return updateById == null ? 0 : 1;
   }
 

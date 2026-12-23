@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class PageService extends ServiceBase<PageEntity, Long> {
+public class PageService extends ServiceBase<PageEntityBase, Long> {
 
   private final PageRepository pageRepository;
 
@@ -34,7 +34,7 @@ public class PageService extends ServiceBase<PageEntity, Long> {
   final JsonMapper objectMapper;
 
   @Override
-  public DinoRepository<PageEntity, Long> repository() {
+  public DinoRepository<PageEntityBase, Long> repository() {
     return pageRepository;
   }
 
@@ -140,13 +140,13 @@ public class PageService extends ServiceBase<PageEntity, Long> {
    */
   @SuppressWarnings("unchecked")
   public Page<PageConfig> updatePageConfigByTemplate(Template template, String title, PageConfig config) {
-    PageEntity pageEntity;
+    PageEntityBase pageEntity;
     if (template.getType() == PageType.CUSTOM) {
       //自定义类型的需要新建
-      pageEntity = new PageEntity().setTemplateName(template.getName());
+      pageEntity = newEntity().setTemplateName(template.getName());
     } else {
       var entity = pageRepository.getOneByTemplateName(ContextHelper.currentTenantId(), template.getName());
-      pageEntity = entity.orElseGet(() -> new PageEntity().setTemplateName(template.getName()));
+      pageEntity = entity.orElseGet(() -> newEntity().setTemplateName(template.getName()));
     }
     pageEntity.setConfig(config);
     pageEntity.setTitle(title);

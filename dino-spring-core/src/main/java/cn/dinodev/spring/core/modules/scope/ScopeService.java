@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class ScopeService extends ServiceBase<ScopeEntity, Long> {
+public class ScopeService extends ServiceBase<ScopeEntityBase, Long> {
 
   private final ScopeRepository scopeRepository;
 
@@ -34,7 +34,7 @@ public class ScopeService extends ServiceBase<ScopeEntity, Long> {
   public Long saveRule(ScopeRule rule) {
     var hash = rule.hash();
     return scopeRepository.getByRuleHash(hash).orElseGet(() -> {
-      var entity = new ScopeEntity();
+      var entity = newEntity();
       entity.setScopeRule(rule);
       entity.setRuleHash(hash);
       return scopeRepository.insert(entity).getId();
@@ -62,7 +62,7 @@ public class ScopeService extends ServiceBase<ScopeEntity, Long> {
   }
 
   @Override
-  public DinoRepository<ScopeEntity, Long> repository() {
+  public DinoRepository<ScopeEntityBase, Long> repository() {
     return scopeRepository;
   }
 }

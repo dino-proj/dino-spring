@@ -10,6 +10,6 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @author Cody Lu
  */
 
-public interface TokenRepository extends DinoRepository<TokenEntity, String> {
+public interface TokenRepository extends DinoRepository<TokenEntityBase, String> {
 
 }

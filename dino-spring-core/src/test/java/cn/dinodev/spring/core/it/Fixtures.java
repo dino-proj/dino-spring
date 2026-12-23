@@ -10,6 +10,7 @@ import cn.dinodev.spring.core.modules.category.TreeNode;
 import cn.dinodev.spring.core.sys.config.Configuration;
 import cn.dinodev.spring.core.sys.config.ConfigurationRepository;
 import cn.dinodev.spring.core.sys.config.ConfigurationService;
+import cn.dinodev.spring.data.domain.TenantRowEntity;
 import cn.dinodev.spring.data.repository.DinoRepository;
 import jakarta.persistence.Table;
 import lombok.Data;
@@ -60,8 +61,9 @@ final class Fixtures {
   @Data
   @EqualsAndHashCode(callSuper = true)
   @Table(name = "it_config")
-  public static class ItConfig extends Configuration {
+  public static class ItConfig extends Configuration implements TenantRowEntity {
     private static final long serialVersionUID = 1L;
+    private String tenantId;
   }
 
   /** 测试配置仓库。 */

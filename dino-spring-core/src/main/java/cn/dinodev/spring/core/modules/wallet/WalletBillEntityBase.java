@@ -2,19 +2,21 @@ package cn.dinodev.spring.core.modules.wallet;
 
 import java.io.Serializable;
 
-import cn.dinodev.spring.data.domain.TenantRowEntityBase;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
+import jakarta.persistence.MappedSuperclass;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.FieldNameConstants;
+import cn.dinodev.spring.data.domain.EntityBase;
 
 /**
+ * 钱包流水实体基类，应用继承后对应的仓库与服务才可用，表名约定为 {@code sys_wallet_bills}。
+ * <p>
+ * 需要按租户隔离时再实现 {@link cn.dinodev.spring.data.domain.TenantRowEntity}，不实现则所有数据共用。
+ * 建议的索引：索引 account_id。
  *
  * @author Cody Lu
  * @date 2022-03-01 01:40:42
@@ -24,10 +26,8 @@ import lombok.experimental.FieldNameConstants;
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @FieldNameConstants
-@Entity
-@Table(name = "sys_wallet_bills", indexes = {
-    @Index(name = "idx_accountId", columnList = "account_id", unique = false) })
-public class WalletBillEntity extends TenantRowEntityBase<Long> {
+@MappedSuperclass
+public abstract class WalletBillEntityBase extends EntityBase<Long> {
 
   @Schema(description = "账户ID")
   @Column(name = "account_id", nullable = false)

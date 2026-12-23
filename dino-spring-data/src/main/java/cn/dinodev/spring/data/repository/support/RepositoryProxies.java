@@ -42,23 +42,53 @@ public final class RepositoryProxies {
    * @param ctx 基础设施
    * @return 仓库代理
    */
-  @SuppressWarnings("unchecked")
   public static <R extends DinoRepository<?, ?>> R create(final Class<R> repositoryInterface,
       final RepositoryContext ctx) {
+    return create(repositoryInterface, null, ctx);
+  }
+
+  /**
+   * 创建仓库代理，仓库以实体基类声明时需指定实际的实体。
+   *
+   * @param <R> 仓库接口类型
+   * @param repositoryInterface 仓库接口
+   * @param entityClass 实际的实体，为 null 时使用仓库声明的实体类型
+   * @param ctx 基础设施
+   * @return 仓库代理
+   */
+  @SuppressWarnings("unchecked")
+  public static <R extends DinoRepository<?, ?>> R create(final Class<R> repositoryInterface,
+      final Class<?> entityClass, final RepositoryContext ctx) {
     if (!repositoryInterface.isInterface() || !DinoRepository.class.isAssignableFrom(repositoryInterface)) {
       throw new IllegalArgumentException(repositoryInterface.getName() + " is not a DinoRepository interface");
     }
     final ResolvableType[] generics = ResolvableType.forClass(repositoryInterface).as(DinoRepository.class)
         .getGenerics();
-    final Class<?> entity = generics[0].resolve();
+    final Class<?> declared = generics[0].resolve();
+    final Class<?> entity = entityClass == null ? declared : entityClass;
     final Class<?> key = generics[1].resolve(Object.class);
     if (entity == null) {
       throw new IllegalStateException("Cannot resolve entity type of " + repositoryInterface.getName());
+    }
+    if (Modifier.isAbstract(entity.getModifiers())) {
+      return (R) Proxy.newProxyInstance(repositoryInterface.getClassLoader(), new Class<?>[] { repositoryInterface },
+          new UnboundHandler(repositoryInterface, entity));
     }
     final SimpleDinoRepository<?, ?> target = newTarget(entity, key, ctx);
     final Map<Method, RepositoryQuery> queries = derivedQueries(repositoryInterface, target);
     return (R) Proxy.newProxyInstance(repositoryInterface.getClassLoader(), new Class<?>[] { repositoryInterface },
         new Handler(repositoryInterface, target, queries));
+  }
+
+  /**
+   * 仓库是否已绑定到具体实体；仓库以实体基类声明而应用没有定义对应实体时为 false，此时调用任何方法都会抛异常。
+   *
+   * @param repository 仓库
+   * @return 是否可用
+   */
+  public static boolean isBound(final DinoRepository<?, ?> repository) {
+    return !Proxy.isProxyClass(repository.getClass())
+        || !(Proxy.getInvocationHandler(repository) instanceof UnboundHandler);
   }
 
   private static <T, K> SimpleDinoRepository<T, K> newTarget(final Class<T> entity, final Class<K> key,
@@ -88,6 +118,24 @@ public final class RepositoryProxies {
           + "methods using select()/update()/...): " + invalid);
     }
     return Map.copyOf(queries);
+  }
+
+  /** 应用没有定义实体的仓库：保持可注入（不使用该模块的应用不受影响），使用时给出明确提示。 */
+  private record UnboundHandler(Class<?> repositoryInterface, Class<?> entityBase) implements InvocationHandler {
+
+    @Override
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
+    public Object invoke(final Object proxy, final Method method, final Object[] args) {
+      if (method.getDeclaringClass() == Object.class) {
+        return switch (method.getName()) {
+          case "equals" -> proxy == args[0];
+          case "hashCode" -> System.identityHashCode(proxy);
+          default -> repositoryInterface.getSimpleName() + "[no entity]";
+        };
+      }
+      throw new IllegalStateException(repositoryInterface.getSimpleName() + " is not available: define a class with "
+          + "@Table that extends " + entityBase.getName() + " in a package scanned by @EnableDinoDataJdbc");
+    }
   }
 
   private record Handler(Class<?> repositoryInterface, SimpleDinoRepository<?, ?> target,

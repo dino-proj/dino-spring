@@ -3,7 +3,6 @@
 
 package cn.dinodev.spring.core.modules.framework;
 
-import cn.dinodev.spring.data.scope.DataScope;
 import java.util.Optional;
 
 import cn.dinodev.spring.data.repository.DinoRepository;
@@ -13,7 +12,7 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @author Cody Lu
  */
 
-public interface PageRepository extends DinoRepository<PageEntity, Long> {
+public interface PageRepository extends DinoRepository<PageEntityBase, Long> {
 
   /**
    * 按模板名查询指定租户的页面
@@ -22,8 +21,8 @@ public interface PageRepository extends DinoRepository<PageEntity, Long> {
    * @param templateName 模板名
    * @return 页面
    */
-  default Optional<PageEntity> getOneByTemplateName(String tenantId, String templateName) {
-    return DataScope.runAsTenant(tenantId,
+  default Optional<PageEntityBase> getOneByTemplateName(String tenantId, String templateName) {
+    return inTenant(tenantId,
         () -> findFirst(select().eq(column("template_name"), templateName)));
   }
 
@@ -34,7 +33,7 @@ public interface PageRepository extends DinoRepository<PageEntity, Long> {
    * @param id 页面ID
    * @return 页面
    */
-  default Optional<PageEntity> getOneById(String tenantId, Long id) {
-    return DataScope.runAsTenant(tenantId, () -> findById(id));
+  default Optional<PageEntityBase> getOneById(String tenantId, Long id) {
+    return inTenant(tenantId, () -> findById(id));
   }
 }

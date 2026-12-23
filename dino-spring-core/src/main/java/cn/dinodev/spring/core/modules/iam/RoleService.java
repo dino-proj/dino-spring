@@ -17,12 +17,12 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class RoleService extends ServiceBase<RoleEntity, Long> {
+public class RoleService extends ServiceBase<RoleEntityBase, Long> {
 
   private final RoleRepository roleRepository;
 
   @Override
-  public DinoRepository<RoleEntity, Long> repository() {
+  public DinoRepository<RoleEntityBase, Long> repository() {
     return roleRepository;
   }
 

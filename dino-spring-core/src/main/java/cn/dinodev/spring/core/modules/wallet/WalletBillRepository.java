@@ -8,6 +8,6 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @date 2022-03-09 02:23:12
  */
 
-public interface WalletBillRepository extends DinoRepository<WalletBillEntity, Long> {
+public interface WalletBillRepository extends DinoRepository<WalletBillEntityBase, Long> {
 
 }

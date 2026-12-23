@@ -19,10 +19,10 @@ import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.core.annotion.BindDict.DictFilds;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
-import cn.dinodev.spring.core.sys.dictionary.DictItemEntity;
+import cn.dinodev.spring.core.sys.dictionary.DictItemEntityBase;
 import cn.dinodev.spring.core.sys.dictionary.DictItemRepository;
 import cn.dinodev.spring.core.sys.dictionary.DictItemVO;
-import cn.dinodev.spring.core.sys.dictionary.DictionaryEntity;
+import cn.dinodev.spring.core.sys.dictionary.DictionaryEntityBase;
 import cn.dinodev.spring.core.sys.dictionary.DictionaryRepository;
 import cn.dinodev.spring.core.sys.dictionary.DictionaryService;
 import cn.dinodev.spring.core.sys.dictionary.DictionaryVO;
@@ -39,19 +39,19 @@ import lombok.RequiredArgsConstructor;
 
 @Service("dictionaryService")
 @RequiredArgsConstructor
-public class DictionaryServiceImpl extends ServiceBase<DictionaryEntity, Long> implements DictionaryService {
+public class DictionaryServiceImpl extends ServiceBase<DictionaryEntityBase, Long> implements DictionaryService {
 
   private final DictionaryRepository dictionaryRepository;
 
   private final DictItemRepository dictItemRepository;
 
   @Override
-  public DinoRepository<DictionaryEntity, Long> repository() {
+  public DinoRepository<DictionaryEntityBase, Long> repository() {
     return dictionaryRepository;
   }
 
   @Override
-  public List<DictItemEntity> getKeyValueList(String key) {
+  public List<DictItemEntityBase> getKeyValueList(String key) {
     return dictItemRepository.listDictItems(key);
   }
 
@@ -83,8 +83,8 @@ public class DictionaryServiceImpl extends ServiceBase<DictionaryEntity, Long> i
     }
   }
 
-  private Map<String, DictItemEntity> itemsByCode(String key) {
-    var items = new HashMap<String, DictItemEntity>();
+  private Map<String, DictItemEntityBase> itemsByCode(String key) {
+    var items = new HashMap<String, DictItemEntityBase>();
     dictItemRepository.listDictItems(key).forEach(item -> items.putIfAbsent(item.getItemCode(), item));
     return items;
   }
@@ -94,7 +94,7 @@ public class DictionaryServiceImpl extends ServiceBase<DictionaryEntity, Long> i
   public boolean createDictAndChildren(DictionaryVO dictVO) {
     Assert.hasText(dictVO.getKey(), Status.invalidParam("数据字典键值不能为空！"));
     requireUnusedKey(dictVO.getKey());
-    var dict = new DictionaryEntity();
+    var dict = newEntity();
     dict.setKey(dictVO.getKey());
     applyTo(dict, dictVO);
     dictVO.setId(save(dict).getId());
@@ -126,7 +126,7 @@ public class DictionaryServiceImpl extends ServiceBase<DictionaryEntity, Long> i
   }
 
   /** 为 null 的字段保持不变。 */
-  private static void applyTo(DictionaryEntity dict, DictionaryVO dictVO) {
+  private static void applyTo(DictionaryEntityBase dict, DictionaryVO dictVO) {
     if (dictVO.getDescription() != null) {
       dict.setDescription(dictVO.getDescription());
     }
@@ -148,7 +148,10 @@ public class DictionaryServiceImpl extends ServiceBase<DictionaryEntity, Long> i
     for (DictItemVO vo : items) {
       Assert.hasText(vo.getItemCode(), Status.invalidParam("数据字典项编码不能为空！"));
       Assert.isTrue(codes.add(vo.getItemCode()), Status.invalidParam("数据字典项编码重复：" + vo.getItemCode()));
-      var item = existing.getOrDefault(vo.getItemCode(), new DictItemEntity());
+      var item = existing.get(vo.getItemCode());
+      if (item == null) {
+        item = dictItemRepository.newEntity();
+      }
       item.setKey(key);
       item.setItemCode(vo.getItemCode());
       item.setItemLabel(vo.getItemLabel());

@@ -17,7 +17,7 @@ import io.swagger.v3.oas.annotations.Operation;
  * @author Cody Lu
  */
 public interface WalletControllerBase
-    extends ControllerBase<WalletService, WalletEntity, WalletVo, Long> {
+    extends ControllerBase<WalletService, WalletEntityBase, WalletVo, Long> {
 
   /**
    * 钱包类型
@@ -41,7 +41,7 @@ public interface WalletControllerBase
   @GetMapping("/info")
   @CheckPermission(":wallet.info")
   default Response<WalletVo> getSummary(Tenant tenant) {
-    var wallet = walletService().getOrCreateAccountByOwner(tenant.getId(),
+    var wallet = walletService().getOrCreateAccountByOwner(Tenant.idOf(tenant),
         ContextHelper.currentUser().getId().toString(),
         walletType());
 
@@ -60,10 +60,10 @@ public interface WalletControllerBase
   @GetMapping("/bills")
   @CheckPermission(":wallet.bills")
   default PageResponse<WalletBillVo> getBills(Tenant tenant, PageReq pageReq) {
-    var wallet = walletService().getOrCreateAccountByOwner(tenant.getId(),
+    var wallet = walletService().getOrCreateAccountByOwner(Tenant.idOf(tenant),
         ContextHelper.currentUser().getId().toString(),
         walletType());
     return PageResponse
-        .success(walletService().listBills(tenant.getId(), wallet.getId(), pageReq.pageable(), WalletBillVo.class));
+        .success(walletService().listBills(Tenant.idOf(tenant), wallet.getId(), pageReq.pageable(), WalletBillVo.class));
   }
 }

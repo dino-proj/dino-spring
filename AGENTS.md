@@ -44,8 +44,8 @@ cd dino-spring-core    && mvn -B -o install        # 含仓库/实体冒烟测�
 - 用 `column("propertyOrColumn")` 获取带引号的列名，未知名称直接抛异常。
 
 ```java
-public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
-  default Optional<WalletEntity> findByOwnerId(String ownerId, String walletType) {
+public interface WalletRepository extends DinoRepository<WalletEntityBase, Long> {
+  default Optional<WalletEntityBase> findByOwnerId(String ownerId, String walletType) {
     return findFirst(select().eq(column("owner_id"), ownerId).eq(column("type"), walletType));
   }
 }
@@ -55,11 +55,16 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 行级租户 `TenantRowEntity`：读/改/删自动 `scopeEq(tenant_id)`（`OR` 无法绕过），插入强制写入当前租户；禁止在 UPDATE 中改租户列、禁止会覆盖已有行的 upsert。
 - 表级 `TenantTableEntity` → `<table>_<tenantId>`；schema 级 `TenantSchemaEntity` → `"<tenantId>"."<table>"`；租户 ID 必须匹配 `[A-Za-z0-9_]{1,48}`，命名策略可通过 `TenantNaming` Bean 替换。
 - 逻辑删除 `LogicalDelete`：读/改追加 `status <> 'deleted'`，`deleteById/deleteWhere` 改为更新状态；`withDeleted()` 可查已删除数据，租户隔离不变。
-- 租户来源：请求中 `TenantSupportInterceptor` 从 `/{tenant_id}` 写入 `DinoContext`；没有租户时访问租户实体抛 `MissingTenantException`。不使用多租户的应用可设 `dino.spring.data.tenant-optional=true`（无租户时等同系统作用域），默认关闭，多租户应用不得开启。
+- 租户来源：请求中 `TenantSupportInterceptor` 从 `/{tenant_id}` 写入 `DinoContext`；没有租户时访问租户实体抛 `MissingTenantException`。
 - 显式切换：`DataScope.runAsTenant(tenantId, ...)`；跨租户：`DataScope.runAsSystem("原因", ...)`（行级租户不过滤，插入保留实体自带租户）；异步：`DataScope.wrap(...)`，已注册 `TaskDecorator`。
 - **不要**在业务代码里手写 `eq("tenant_id", ...)` 代替作用域；需要按参数指定租户时用 `runAsTenant`。
 - JOIN / FROM / 子查询引入的其他租户表也要受限（`ScopedSqlGuard` 在执行前扫描渲染后的 SQL，未受限即抛异常）：优先连接 `selectFrom(Other.class, null)` 子查询；同租户的表关联可在 ON 中写 `o.tenant_id = t.tenant_id`（这是手写 `tenant_id` 的唯一例外）。条件写在 `OR` 中、或外连接 ON 中约束保留侧的表均无效。
 - 注意链式 API 与派生查询的空集合语义：`in(col, 空集合)` 为恒假 `1 = 0`；"为空表示不过滤"的场景用 `inIfNotEmpty`。
+
+### 框架自带的表
+- 框架只提供抽象的 `XxxEntityBase`（token、角色、任务、字典、钱包等），具体实体由应用定义；是否分租户只取决于应用的实体是否实现 `TenantRowEntity`。仓库以基类声明（`DinoRepository<RoleEntityBase, Long>`），`DinoRepositoryRegistrar` 启动时绑定应用中唯一的具体实体。
+- 框架代码不要 `new` 具体实体，用 `newEntity()`；设置租户用 `TenantRowEntity.assign(entity, tenantId)`；按 `tenantId` 参数查询用 `inTenant(tenantId, ...)`，不要直接 `runAsTenant`；请求中的租户可能为空，用 `Tenant.idOf(tenant)`。基类上不要加 `@Table`。
+- 新增框架实体时在 `TenantEntities`（测试）补充分租户的定义；不分租户的场景在 `UntenantedAppTest` 覆盖。
 
 ### 实体映射
 - 元数据来自 jakarta.persistence 注解：`@Table(name)`、`@Column(name, insertable, updatable, columnDefinition)`、`@Id`、`@Transient`、`@Convert`。

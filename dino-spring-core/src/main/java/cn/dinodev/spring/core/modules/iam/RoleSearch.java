@@ -23,7 +23,7 @@ public class RoleSearch extends StatusQuery {
 
   @Override
   public SelectSqlBuilder buildSql(SelectSqlBuilder sql) {
-    sql.like(RoleEntity.Fields.name, this.name);
+    sql.like(RoleEntityBase.Fields.name, this.name);
     return super.buildSql(sql);
   }
 }

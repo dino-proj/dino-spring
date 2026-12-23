@@ -14,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.ResolvableType;
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.core.type.filter.AssignableTypeFilter;
@@ -21,6 +22,7 @@ import org.springframework.util.ClassUtils;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import cn.dinodev.spring.core.it.TenantEntities;
 import cn.dinodev.spring.data.jdbc.JsonParameterMode;
 import cn.dinodev.spring.data.jdbc.ValueCodec;
 import cn.dinodev.spring.data.meta.EntityMeta;
@@ -60,10 +62,18 @@ class RepositoryWiringTest {
       if (type.isAnnotationPresent(NoRepositoryBean.class)) {
         continue;
       }
-      assertNotNull(RepositoryProxies.create((Class) type, ctx), type.getName());
+      final var repository = RepositoryProxies.create((Class) type, concreteEntity(type), ctx);
+      assertTrue(RepositoryProxies.isBound(repository), type.getName());
       names.add(type.getSimpleName());
     }
     assertTrue(names.size() >= 15, "found repositories: " + names);
+  }
+
+  /** 仓库以实体基类声明时，取测试包中多租户应用的实体定义。 */
+  private static Class<?> concreteEntity(final Class<?> repository) {
+    final Class<?> declared = ResolvableType.forClass(repository).as(DinoRepository.class).getGeneric(0).resolve();
+    return java.util.Arrays.stream(TenantEntities.class.getDeclaredClasses()).filter(declared::isAssignableFrom)
+        .findFirst().orElse(null);
   }
 
   @Test

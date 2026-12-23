@@ -19,7 +19,7 @@ import lombok.Data;
  * @date 2022-05-04 23:43:44
  */
 public interface RoleControllerBase
-    extends CrudControllerBase<RoleService, RoleEntity, RoleVo, RoleSearch, RoleReq, Long> {
+    extends CrudControllerBase<RoleService, RoleEntityBase, RoleVo, RoleSearch, RoleReq, Long> {
 
   /**
    * Vo类的Class
@@ -37,8 +37,8 @@ public interface RoleControllerBase
    */
   @Nonnull
   @Override
-  default Class<RoleEntity> entityClass() {
-    return RoleEntity.class;
+  default Class<RoleEntityBase> entityClass() {
+    return service().getEntityClass();
   }
 
   /**

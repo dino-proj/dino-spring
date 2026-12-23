@@ -7,7 +7,7 @@ import cn.dinodev.spring.data.repository.DinoRepository;
 /**
  * @author Cody Lu
  */
-public interface TaskRepository extends DinoRepository<TaskEntity, String> {
+public interface TaskRepository extends DinoRepository<TaskEntityBase, String> {
 
   /**
    * 更新任务消息

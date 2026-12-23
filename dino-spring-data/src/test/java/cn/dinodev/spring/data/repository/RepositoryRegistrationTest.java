@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 
+import cn.dinodev.spring.data.ambiguous.AmbiguousEntities;
 import cn.dinodev.spring.data.annotion.EnableDinoDataJdbc;
 import cn.dinodev.spring.data.fixture.Repositories.AccountRepository;
 import cn.dinodev.spring.data.fixture.Repositories.BadRepository;
@@ -51,5 +52,21 @@ class RepositoryRegistrationTest {
     final var error = assertThrows(IllegalStateException.class, ctx::refresh);
     assertTrue(error.getMessage().contains("conflicts"));
     ctx.close();
+  }
+
+  /**
+   * 扫描到两个候选实体。
+   */
+  @Configuration
+  @EnableDinoDataJdbc(basePackageClasses = AmbiguousEntities.class)
+  static class AmbiguousScan {
+  }
+
+  @Test
+  @DisplayName("以实体基类声明的仓库找到多个实体时启动失败")
+  void ambiguousEntity() {
+    final var error = assertThrows(IllegalStateException.class,
+        () -> new AnnotationConfigApplicationContext(AmbiguousScan.class));
+    assertTrue(error.getMessage().contains("Multiple entities"), error.getMessage());
   }
 }

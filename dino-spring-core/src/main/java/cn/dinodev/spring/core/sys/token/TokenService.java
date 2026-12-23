@@ -28,6 +28,7 @@ import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.core.modules.login.config.LoginModuleProperties;
 import cn.dinodev.spring.core.security.config.SecurityProperties;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
+import cn.dinodev.spring.data.domain.TenantRowEntity;
 import cn.dinodev.spring.data.repository.DinoRepository;
 import cn.dinodev.spring.data.scope.DataScope;
 import cn.dinodev.sql.builder.SelectSqlBuilder;
@@ -43,7 +44,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TokenService extends ServiceBase<TokenEntity, String> {
+public class TokenService extends ServiceBase<TokenEntityBase, String> {
 
   private final JsonMapper objectMapper;
 
@@ -55,7 +56,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
 
 
   @Override
-  public DinoRepository<TokenEntity, String> repository() {
+  public DinoRepository<TokenEntityBase, String> repository() {
     return this.tokenRepository;
   }
 
@@ -71,8 +72,8 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
   }
 
   private Token doGenLoginToken(TokenPrincaple princ) {
-    Optional<TokenEntity> dbOptional = this.repository().findById(this.generateTokenId(princ));
-    TokenEntity token = new TokenEntity();
+    Optional<TokenEntityBase> dbOptional = this.repository().findById(this.generateTokenId(princ));
+    TokenEntityBase token = this.newEntity();
     long time = System.currentTimeMillis();
     var accessToken = TokenSecrets.generate();
     var refreshToken = TokenSecrets.generate();
@@ -80,7 +81,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
     token.setRefreshToken(this.toStored(refreshToken));
     token.setExpiresIn(this.loginModuleProperties.getToken().getLoginTokenExpiresIn().toSeconds());
     token.setRefreshExpiresIn(this.loginModuleProperties.getToken().getRefreshTokenExpiresIn().toSeconds());
-    token.setTenantId(princ.getTenantId());
+    TenantRowEntity.assign(token, princ.getTenantId());
 
     token.setId(this.generateTokenId(princ));
     token.setUserId(princ.getUserId());
@@ -210,7 +211,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
   }
 
   /** 将明文入库的历史 token 转为摘要；过期时间按 updateAt 计算，因此保持不变。 */
-  private void migrateToHashed(TokenPrincaple princ, TokenEntity entity) {
+  private void migrateToHashed(TokenPrincaple princ, TokenEntityBase entity) {
     if (!this.loginModuleProperties.getToken().isStoreHashed() || TokenSecrets.isHashed(entity.getToken())) {
       return;
     }
@@ -237,18 +238,18 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
    * @param userType 用户类型
    * @return Token 记录，不存在或已过期时为空
    */
-  public Optional<TokenEntity> findByToken(String token, String userType) {
+  public Optional<TokenEntityBase> findByToken(String token, String userType) {
     if (StringUtils.isBlank(token) || TokenSecrets.isHashed(token)) {
       return Optional.empty();
     }
-    Supplier<Optional<TokenEntity>> query = () -> this.tokenRepository.findFirst(this.tokenRepository.select()
+    Supplier<Optional<TokenEntityBase>> query = () -> this.tokenRepository.findFirst(this.tokenRepository.select()
         .in("token", List.of(token, TokenSecrets.hash(token))).eq("user_type", userType));
     var found = DataScope.currentTenantId().isPresent() ? query.get()
         : DataScope.runAsSystem("find token record", query);
     return found.filter(entity -> !isExpired(entity, entity.getExpiresIn()));
   }
 
-  private static boolean isExpired(TokenEntity entity, long expiresInSeconds) {
+  private static boolean isExpired(TokenEntityBase entity, long expiresInSeconds) {
     return entity.getUpdateAt().getTime() + expiresInSeconds * 1000 < System.currentTimeMillis();
   }
 
@@ -336,7 +337,7 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
   public void clearUserTokenExcept(String userId, String userType, String exceptToken) {
     DataScope.runAsSystem("clear other tokens of a user", () -> {
       SelectSqlBuilder sqlBuilder = tokenRepository.select().eq("user_id", userId).eq("user_type", userType);
-      List<TokenEntity> list = tokenRepository.list(sqlBuilder);
+      List<TokenEntityBase> list = tokenRepository.list(sqlBuilder);
       list.stream().filter(t -> !TokenSecrets.matches(t.getToken(), exceptToken))
           .forEach(t -> tokenRepository.deleteById(t.getId()));
     });

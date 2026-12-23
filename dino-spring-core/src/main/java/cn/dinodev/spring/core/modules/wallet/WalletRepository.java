@@ -12,7 +12,7 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  */
 
 public interface WalletRepository
-    extends DinoRepository<WalletEntity, Long> {
+    extends DinoRepository<WalletEntityBase, Long> {
 
   /**
    * 乐观锁更新余额
@@ -33,7 +33,7 @@ public interface WalletRepository
    * @param walletType 钱包类型
    * @return 钱包
    */
-  default Optional<WalletEntity> findByOwnerId(String ownerId, String walletType) {
+  default Optional<WalletEntityBase> findByOwnerId(String ownerId, String walletType) {
     return findFirst(select().eq(column("owner_id"), ownerId).eq(column("type"), walletType));
   }
 }

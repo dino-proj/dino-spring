@@ -14,6 +14,7 @@ import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.commons.utils.TaskUtils;
 import cn.dinodev.spring.core.entity.Code;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
+import cn.dinodev.spring.data.domain.TenantRowEntity;
 import cn.dinodev.spring.data.repository.DinoRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -27,7 +28,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class WalletService
-    extends ServiceBase<WalletEntity, Long> {
+    extends ServiceBase<WalletEntityBase, Long> {
 
   private final Duration nap = Duration.ofMillis(100);
 
@@ -36,7 +37,7 @@ public class WalletService
   private final WalletBillRepository walletBillRepository;
 
   @Override
-  public DinoRepository<WalletEntity, Long> repository() {
+  public DinoRepository<WalletEntityBase, Long> repository() {
     return walletRepository;
   }
 
@@ -48,12 +49,12 @@ public class WalletService
    * @param walletType 钱包类型
    * @return 钱包实体
    */
-  public WalletEntity getOrCreateAccountByOwner(String tenantId, String ownerId, WalletType walletType) {
+  public WalletEntityBase getOrCreateAccountByOwner(String tenantId, String ownerId, WalletType walletType) {
     return walletRepository.findByOwnerId(ownerId, walletType.getName()).orElseGet(() -> {
       var wallet = newEntity();
       wallet.setOwnerId(ownerId);
       wallet.setType(walletType.getName());
-      wallet.setTenantId(tenantId);
+      TenantRowEntity.assign(wallet, tenantId);
       return this.save(wallet);
     });
 
@@ -67,8 +68,8 @@ public class WalletService
    * @param page 分页参数
    * @return 钱包账单分页结果
    */
-  public Page<WalletBillEntity> listBills(String tenantId, Long accountId, PageRequest page) {
-    return listBills(tenantId, accountId, page, WalletBillEntity.class);
+  public Page<WalletBillEntityBase> listBills(String tenantId, Long accountId, PageRequest page) {
+    return listBills(tenantId, accountId, page, walletBillRepository.entityClass());
   }
 
   /**
@@ -98,7 +99,7 @@ public class WalletService
    * @return 是否更新成功
    */
   @Transactional(rollbackFor = Exception.class)
-  public boolean updateBalance(String tenantId, Long accountId, Long change, WalletBillEntity bill) {
+  public boolean updateBalance(String tenantId, Long accountId, Long change, WalletBillEntityBase bill) {
     //最大重试5次
     Promise<Boolean> ret = TaskUtils.exec(() -> {
       var account = walletRepository.findById(accountId).orElse(null);
@@ -110,10 +111,10 @@ public class WalletService
 
       Map<String, Object> map;
       if (change < 0) {
-        map = Map.of(WalletEntity.Fields.balance, newBalance, WalletEntity.Fields.disburse,
+        map = Map.of(WalletEntityBase.Fields.balance, newBalance, WalletEntityBase.Fields.disburse,
             account.getDisburse() - change);
       } else {
-        map = Map.of(WalletEntity.Fields.balance, newBalance);
+        map = Map.of(WalletEntityBase.Fields.balance, newBalance);
       }
       if (repository().updateByIdWithVersion(accountId, map,
           account.getVersion())) {
@@ -142,7 +143,7 @@ public class WalletService
    * @return 是否锁定成功
    */
   @Transactional(rollbackFor = Exception.class)
-  public boolean lockBalance(String tenantId, Long accountId, Long amount, WalletBillEntity bill) {
+  public boolean lockBalance(String tenantId, Long accountId, Long amount, WalletBillEntityBase bill) {
     Assert.isTrue(amount > 0L, Status.fail("锁定金额须>0"));
     //最大重试5次
     Promise<Boolean> ret = TaskUtils.exec(() -> {
@@ -153,8 +154,8 @@ public class WalletService
       var newBalance = account.getBalance() - amount;
       Assert.isTrue(newBalance >= 0L, Status.fail("账户余额不足"));
 
-      if (repository().updateByIdWithVersion(accountId, Map.of(WalletEntity.Fields.lockBalance,
-          account.getLockBalance() + amount, WalletEntity.Fields.balance, newBalance), account.getVersion())) {
+      if (repository().updateByIdWithVersion(accountId, Map.of(WalletEntityBase.Fields.lockBalance,
+          account.getLockBalance() + amount, WalletEntityBase.Fields.balance, newBalance), account.getVersion())) {
         bill.setIsLock(true);
         bill.setAccountId(accountId);
         bill.setAmount(-1 * amount);

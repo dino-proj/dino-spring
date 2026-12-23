@@ -9,7 +9,7 @@ import java.util.Optional;
 import cn.dinodev.spring.commons.sys.UserType;
 import cn.dinodev.spring.data.repository.DinoRepository;
 import cn.dinodev.spring.data.repository.NoRepositoryBean;
-import cn.dinodev.spring.data.scope.DataScope;
+import cn.dinodev.sql.builder.WhereClause;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -33,8 +33,8 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @return 用户
    */
   default Optional<T> findUserByMobile(String tenantId, String mobile, UserType userType) {
-    return DataScope.runAsTenant(tenantId, () -> findFirst(select().eq(column("mobile"), mobile)
-        .eq(COLUMN_TENANT_ID, tenantId).eq(column("user_type"), userType)));
+    return inTenant(tenantId, () -> findFirst(
+        ofTenant(select(), tenantId).eq(column("mobile"), mobile).eq(column("user_type"), userType)));
   }
 
   /**
@@ -45,8 +45,8 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @return 用户
    */
   default Optional<T> findUserByMobile(String tenantId, String mobile) {
-    return DataScope.runAsTenant(tenantId,
-        () -> findFirst(select().eq(column("mobile"), mobile).eq(COLUMN_TENANT_ID, tenantId)));
+    return inTenant(tenantId, () -> findFirst(
+        ofTenant(select(), tenantId).eq(column("mobile"), mobile)));
   }
 
   /**
@@ -58,8 +58,8 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @return 用户
    */
   default Optional<T> findUserByLoginName(String tenantId, String username, UserType userType) {
-    return DataScope.runAsTenant(tenantId, () -> findFirst(select().eq(column("login_name"), username)
-        .eq(COLUMN_TENANT_ID, tenantId).eq(column("user_type"), userType)));
+    return inTenant(tenantId, () -> findFirst(
+        ofTenant(select(), tenantId).eq(column("login_name"), username).eq(column("user_type"), userType)));
   }
 
   /**
@@ -70,8 +70,8 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    * @return 用户
    */
   default Optional<T> findUserByLoginName(String tenantId, String username) {
-    return DataScope.runAsTenant(tenantId,
-        () -> findFirst(select().eq(column("login_name"), username).eq(COLUMN_TENANT_ID, tenantId)));
+    return inTenant(tenantId, () -> findFirst(
+        ofTenant(select(), tenantId).eq(column("login_name"), username)));
   }
 
   /**
@@ -82,7 +82,15 @@ public interface UserRepositoryBase<T extends UserEntityBase<K>, K extends Seria
    */
   @Transactional(rollbackFor = Exception.class)
   default void updateLastLogin(String tenantId, K id) {
-    DataScope.runAsTenant(tenantId, () -> execute(update().setNow(column("last_login_at"))
-        .eq(column("id"), id).eq(COLUMN_TENANT_ID, tenantId)));
+    inTenant(tenantId, () -> execute(
+        ofTenant(update().setNow(column("last_login_at")), tenantId).eq(column("id"), id)));
+  }
+
+  /** 用户不按租户隔离、但表中有租户列时，按该列过滤；按租户隔离时由作用域过滤。 */
+  private <W extends WhereClause<W>> W ofTenant(W sql, String tenantId) {
+    if (entityMeta().isTenantable() || entityMeta().findColumn(COLUMN_TENANT_ID).isEmpty()) {
+      return sql;
+    }
+    return sql.eq(column(COLUMN_TENANT_ID), tenantId);
   }
 }

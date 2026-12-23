@@ -42,17 +42,20 @@ import cn.dinodev.spring.core.flyway.migration.V2_2__DinoSpringCore;
 import cn.dinodev.spring.core.it.Fixtures.ItCategory;
 import cn.dinodev.spring.core.it.Fixtures.ItCategoryService;
 import cn.dinodev.spring.core.it.Fixtures.ItConfigRepository;
+import cn.dinodev.spring.core.it.TenantEntities.DictItemEntity;
+import cn.dinodev.spring.core.it.TenantEntities.RoleEntity;
+import cn.dinodev.spring.core.it.TenantEntities.WalletBillEntity;
 import cn.dinodev.spring.core.it.Fixtures.ItConfigService;
 import cn.dinodev.spring.core.annotion.BindDict.DictFilds;
 import cn.dinodev.spring.core.modules.appclient.AppClientRepository;
 import cn.dinodev.spring.core.modules.iam.ActionGroupRepository;
 import cn.dinodev.spring.core.modules.iam.IamService;
-import cn.dinodev.spring.core.modules.iam.RoleEntity;
+
 import cn.dinodev.spring.core.modules.iam.RoleRepository;
 import cn.dinodev.spring.core.modules.login.config.LoginModuleProperties;
-import cn.dinodev.spring.core.modules.wallet.WalletBillEntity;
+
 import cn.dinodev.spring.core.modules.wallet.WalletService;
-import cn.dinodev.spring.core.sys.dictionary.DictItemEntity;
+import cn.dinodev.spring.core.sys.dictionary.DictItemEntityBase;
 import cn.dinodev.spring.core.sys.dictionary.DictItemRepository;
 import cn.dinodev.spring.core.sys.dictionary.DictItemVO;
 import cn.dinodev.spring.core.sys.dictionary.DictionaryVO;
@@ -406,7 +409,7 @@ class CorePostgresIntegrationTest {
       change.setItems(List.of(dictItem("a", "赤"), dictItem("c", "蓝")));
       assertTrue(dictionaryService.updateDictAndChildren(change));
       final var items = dictionaryService.getKeyValueList("colour");
-      assertEquals(List.of("赤", "蓝"), items.stream().map(DictItemEntity::getItemLabel).toList());
+      assertEquals(List.of("赤", "蓝"), items.stream().map(DictItemEntityBase::getItemLabel).toList());
       assertEquals(idOfA, items.get(0).getId(), "existing item is updated in place");
       assertTrue(dictionaryService.getKeyValueList("color").isEmpty());
       final var stored = dictionaryService.getById(dict.getId());
@@ -449,7 +452,7 @@ class CorePostgresIntegrationTest {
         dictItemRepository.insert(item);
       }
       assertEquals(List.of("c1", "c2"),
-          dictionaryService.getKeyValueList("gender").stream().map(DictItemEntity::getItemCode).toList());
+          dictionaryService.getKeyValueList("gender").stream().map(DictItemEntityBase::getItemCode).toList());
       assertEquals(2, dictItemRepository.deleteDictItems("gender"));
     });
 

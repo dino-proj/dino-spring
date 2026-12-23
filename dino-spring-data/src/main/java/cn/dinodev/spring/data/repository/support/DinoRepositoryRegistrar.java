@@ -4,9 +4,12 @@
 package cn.dinodev.spring.data.repository.support;
 
 import java.beans.Introspector;
+import java.lang.reflect.Modifier;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.beans.factory.BeanClassLoaderAware;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
@@ -17,25 +20,33 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.context.EnvironmentAware;
 import org.springframework.context.ResourceLoaderAware;
 import org.springframework.context.annotation.ImportBeanDefinitionRegistrar;
+import org.springframework.core.ResolvableType;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.type.AnnotationMetadata;
+import org.springframework.core.type.classreading.CachingMetadataReaderFactory;
+import org.springframework.core.type.classreading.MetadataReaderFactory;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.util.ClassUtils;
 
 import cn.dinodev.spring.data.annotion.EnableDinoDataJdbc;
 import cn.dinodev.spring.data.repository.DinoRepository;
 import cn.dinodev.spring.data.repository.NoRepositoryBean;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 扫描 {@link DinoRepository} 子接口并注册为 Bean（跳过 {@link NoRepositoryBean}）。
  * <p>
  * 默认扫描注解所在类的包；框架自带的仓库位于 {@code cn.dinodev.spring.core}，应用需将其加入扫描范围。
  * Bean 名为接口简单名首字母小写，不同包中同名接口会直接报错，避免静默覆盖。
+ * <p>
+ * 仓库以抽象的实体基类声明时（框架自带的仓库），在扫描范围内查找继承该基类的实体并绑定：找到多个时启动失败；
+ * 没有时仓库仍可注入，但调用会抛异常，应用不使用该模块则无需定义实体。
  *
  * @author Cody Lu
  * @since 2026-12-17
  */
+@Slf4j
 public class DinoRepositoryRegistrar
     implements ImportBeanDefinitionRegistrar, ResourceLoaderAware, EnvironmentAware, BeanClassLoaderAware {
 
@@ -44,10 +55,13 @@ public class DinoRepositoryRegistrar
   private ResourceLoader resourceLoader;
   private Environment environment;
   private ClassLoader classLoader;
+  /** 多次扫描之间复用类元数据。 */
+  private MetadataReaderFactory metadataReaders = new CachingMetadataReaderFactory();
 
   @Override
   public void setResourceLoader(final ResourceLoader resourceLoader) {
     this.resourceLoader = resourceLoader;
+    this.metadataReaders = new CachingMetadataReaderFactory(resourceLoader);
   }
 
   @Override
@@ -87,6 +101,8 @@ public class DinoRepositoryRegistrar
     if (resourceLoader != null) {
       scanner.setResourceLoader(resourceLoader);
     }
+    scanner.setMetadataReaderFactory(metadataReaders);
+    final EntityBinder binder = new EntityBinder(packages);
     for (String pkg : packages) {
       for (BeanDefinition candidate : scanner.findCandidateComponents(pkg)) {
         final String className = candidate.getBeanClassName();
@@ -104,11 +120,57 @@ public class DinoRepositoryRegistrar
         final Class<?> type = ClassUtils.resolveClassName(className,
             classLoader != null ? classLoader : ClassUtils.getDefaultClassLoader());
         final var definition = BeanDefinitionBuilder.genericBeanDefinition(DinoRepositoryFactoryBean.class)
-            .addConstructorArgValue(type).getBeanDefinition();
+            .addConstructorArgValue(type).addConstructorArgValue(binder.bind(type)).getBeanDefinition();
         definition.setAttribute(org.springframework.beans.factory.FactoryBean.OBJECT_TYPE_ATTRIBUTE, type);
         definition.setAttribute(REPOSITORY_INTERFACE, className);
         registry.registerBeanDefinition(beanName, definition);
       }
+    }
+  }
+
+  /** 为以实体基类声明的仓库查找实际的实体。 */
+  private final class EntityBinder {
+
+    private final Set<String> packages;
+    private final Map<Class<?>, Class<?>> bound = new HashMap<>();
+
+    EntityBinder(final Set<String> packages) {
+      this.packages = packages;
+    }
+
+    Class<?> bind(final Class<?> repositoryInterface) {
+      final Class<?> declared = ResolvableType.forClass(repositoryInterface).as(DinoRepository.class).getGeneric(0)
+          .resolve();
+      if (declared == null || !Modifier.isAbstract(declared.getModifiers())) {
+        return null;
+      }
+      return bound.computeIfAbsent(declared, this::find);
+    }
+
+    private Class<?> find(final Class<?> entityBase) {
+      final ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(
+          false, environment);
+      scanner.addIncludeFilter(new AssignableTypeFilter(entityBase));
+      scanner.setMetadataReaderFactory(metadataReaders);
+      final Set<String> found = new TreeSet<>();
+      for (String pkg : packages) {
+        scanner.findCandidateComponents(pkg).forEach(c -> found.add(c.getBeanClassName()));
+      }
+      if (found.size() > 1) {
+        throw new IllegalStateException("Multiple entities extend " + entityBase.getName() + ": " + found
+            + "; keep exactly one of them concrete");
+      }
+      if (found.isEmpty()) {
+        if (log.isDebugEnabled()) {
+          log.debug("no entity extends {}, its repository is not available", entityBase.getName());
+        }
+        return null;
+      }
+      final String entity = found.iterator().next();
+      if (log.isInfoEnabled()) {
+        log.info("bind entity {} to {}", entity, entityBase.getSimpleName());
+      }
+      return ClassUtils.resolveClassName(entity, classLoader != null ? classLoader : ClassUtils.getDefaultClassLoader());
     }
   }
 

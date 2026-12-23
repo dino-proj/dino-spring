@@ -13,7 +13,7 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  *
  * @author Cody Lu
  */
-public interface DictItemRepository extends DinoRepository<DictItemEntity, Long> {
+public interface DictItemRepository extends DinoRepository<DictItemEntityBase, Long> {
 
   /**
    * 查询字典的所有字典项，按 order_num 排序
@@ -21,7 +21,7 @@ public interface DictItemRepository extends DinoRepository<DictItemEntity, Long>
    * @param key 字典 key
    * @return 字典项
    */
-  default List<DictItemEntity> listDictItems(String key) {
+  default List<DictItemEntityBase> listDictItems(String key) {
     return list(select().eq(column("key"), key).orderBy(column("order_num"), true));
   }
 
@@ -32,7 +32,7 @@ public interface DictItemRepository extends DinoRepository<DictItemEntity, Long>
    * @param code 字典项编码
    * @return 字典项
    */
-  default Optional<DictItemEntity> getDictItem(String key, String code) {
+  default Optional<DictItemEntityBase> getDictItem(String key, String code) {
     return findFirst(select().eq(column("key"), key).eq(column("item_code"), code));
   }
 

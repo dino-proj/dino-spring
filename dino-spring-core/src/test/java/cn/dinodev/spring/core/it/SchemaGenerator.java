@@ -18,12 +18,12 @@ import jakarta.persistence.Table;
 /**
  * 按实体元数据生成 PostgreSQL 建表语句（core 不自带 DDL，仅用于集成测试）。
  */
-final class SchemaGenerator {
+public final class SchemaGenerator {
 
   private SchemaGenerator() {
   }
 
-  static List<String> ddl(final String basePackage) {
+  public static List<String> ddl(final String basePackage) {
     final var scanner = new ClassPathScanningCandidateComponentProvider(false);
     scanner.addIncludeFilter(new AnnotationTypeFilter(Table.class));
     final List<String> statements = new ArrayList<>();

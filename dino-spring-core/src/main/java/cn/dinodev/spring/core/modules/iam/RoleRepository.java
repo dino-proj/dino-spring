@@ -11,6 +11,6 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @date 2022-05-04 22:41:25
  */
 
-public interface RoleRepository extends DinoRepository<RoleEntity, Long> {
+public interface RoleRepository extends DinoRepository<RoleEntityBase, Long> {
 
 }

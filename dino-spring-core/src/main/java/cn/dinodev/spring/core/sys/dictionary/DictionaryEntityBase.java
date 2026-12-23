@@ -3,31 +3,32 @@
 
 package cn.dinodev.spring.core.sys.dictionary;
 
-import cn.dinodev.spring.data.domain.TenantRowEntityBase;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
+import jakarta.persistence.MappedSuperclass;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 import lombok.experimental.FieldNameConstants;
+import cn.dinodev.spring.data.domain.EntityBase;
 
 /**
- * 数据字典实体
+ * 数据字典实体基类，应用继承后对应的仓库与服务才可用，表名约定为 {@code sys_dictionary}。
+ * <p>
+ * 需要按租户隔离时再实现 {@link cn.dinodev.spring.data.domain.TenantRowEntity}，不实现则所有数据共用。
+ * 建议的索引：索引 tenant_id（分租户时）,key。
+ *
  * @author Cody Lu
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @Accessors(chain = true)
 @FieldNameConstants
-@Entity
-@Table(name = "sys_dictionary", indexes = @Index(name = "idx_sys_dictionary__tenant_key", columnList = "tenant_id,key"))
-public class DictionaryEntity extends TenantRowEntityBase<Long> {
+@MappedSuperclass
+public abstract class DictionaryEntityBase extends EntityBase<Long> {
 
   @Schema(description = "数据字典键值")
   @NotNull(message = "数据字典键值不能为空！")

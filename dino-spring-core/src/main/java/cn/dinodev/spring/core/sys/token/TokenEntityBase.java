@@ -3,28 +3,28 @@
 
 package cn.dinodev.spring.core.sys.token;
 
-import cn.dinodev.spring.data.domain.TenantRowEntityBase;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import jakarta.persistence.MappedSuperclass;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.FieldNameConstants;
+import cn.dinodev.spring.data.domain.EntityBase;
 
 /**
- * Token 信息
+ * 访问令牌实体基类，应用继承后对应的仓库与服务才可用，表名约定为 {@code sys_token}。
+ * <p>
+ * 需要按租户隔离时再实现 {@link cn.dinodev.spring.data.domain.TenantRowEntity}，不实现则所有数据共用。
  *
  * @author Cody Lu
  */
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Entity
+@MappedSuperclass
 @FieldNameConstants
-@Table(name = "sys_token")
-public class TokenEntity extends TenantRowEntityBase<String> {
+public abstract class TokenEntityBase extends EntityBase<String> {
 
   @Schema(description = "Token标签，用于区分不同的Token", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   @Column(length = 128, nullable = true)

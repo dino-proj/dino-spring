@@ -40,7 +40,8 @@ record Projection(Class<?> type, List<String> properties, Kind kind) {
 
   private static Projection create(final Class<?> type, final EntityMeta meta) {
     if (type.isAssignableFrom(meta.getDomainClass())) {
-      return new Projection(type, List.of(), Kind.ENTITY);
+      // 仓库以实体基类声明时，按实际实体读取
+      return new Projection(meta.getDomainClass(), List.of(), Kind.ENTITY);
     }
     if (EntityMeta.isSimpleType(type) || type.isArray() || Iterable.class.isAssignableFrom(type)
         || Map.class.isAssignableFrom(type)) {

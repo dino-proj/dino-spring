@@ -100,7 +100,8 @@ public final class EntityMeta {
       throw new IllegalStateException(domainClass.getName() + " implements LogicalDelete but does not extend "
           + EntityBase.class.getName());
     }
-    this.columns = Collections.unmodifiableList(resolveColumns(domainClass));
+    this.columns = Collections.unmodifiableList(resolveColumns(domainClass).stream()
+        .map(c -> tenantLevel == TenantLevel.ROW && TENANT_COLUMN.equals(c.column()) ? c.readOnly() : c).toList());
     final Map<String, ColumnMeta> props = new LinkedHashMap<>();
     final Map<String, ColumnMeta> cols = new LinkedHashMap<>();
     ColumnMeta id = null;

@@ -21,6 +21,8 @@ import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.utils.AsyncWorker;
 import cn.dinodev.spring.commons.utils.IpUtils;
 import cn.dinodev.spring.core.annotion.AuditLog;
+import cn.dinodev.spring.data.domain.TenantRowEntity;
+import cn.dinodev.spring.data.repository.support.RepositoryProxies;
 import cn.dinodev.spring.data.scope.DataScope;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.AnnotationUtils;
@@ -37,7 +39,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 用于记录日志的Aspect,
- * 请使用 {@link AuditLogEntity} 注解
+ * 请使用 {@link AuditLogEntityBase} 注解
  *
  * @author Cody Lu
  */
@@ -72,7 +74,7 @@ public class AuditLogAspect {
    */
   @AfterReturning(value = "pointCut()", returning = "returnObj")
   public void afterReturningHandler(JoinPoint joinPoint, Object returnObj) {
-    AuditLogEntity auditLog = buildAuditLog(joinPoint);
+    AuditLogEntityBase auditLog = buildAuditLog(joinPoint);
     if (auditLog == null) {
       return;
     }
@@ -98,7 +100,7 @@ public class AuditLogAspect {
    */
   @AfterThrowing(value = "pointCut()", throwing = "throwable")
   public void afterThrowingHandler(JoinPoint joinPoint, Throwable throwable) {
-    AuditLogEntity auditLog = buildAuditLog(joinPoint);
+    AuditLogEntityBase auditLog = buildAuditLog(joinPoint);
     if (auditLog == null) {
       return;
     }
@@ -126,8 +128,12 @@ public class AuditLogAspect {
    * @param joinPoint
    * @return
    */
-  private AuditLogEntity buildAuditLog(JoinPoint joinPoint) {
-    AuditLogEntity auditLog = new AuditLogEntity();
+  private AuditLogEntityBase buildAuditLog(JoinPoint joinPoint) {
+    if (!RepositoryProxies.isBound(auditLogService.repository())) {
+      log.error("@AuditLog ignored: no entity extends {}", AuditLogEntityBase.class.getName());
+      return null;
+    }
+    AuditLogEntityBase auditLog = auditLogService.repository().newEntity();
     // 当前请求信息
     ServletRequestAttributes ra = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
     if (ra == null) {
@@ -150,12 +156,12 @@ public class AuditLogAspect {
     var currentUser = dinoAppContext.currentUser();
     if (currentUser != null) {
       auditLog.setUserType(currentUser.getUserType().toString()).setUserId(String.valueOf(currentUser.getId()))
-          .setUserDisplayname(currentUser.getDisplayName()).setTenantId(currentUser.getTenantId());
+          .setUserDisplayname(currentUser.getDisplayName());
     }
-    if (StringUtils.isBlank(auditLog.getTenantId())) {
-      // 平台用户没有所属租户，记录其正在操作的租户（可能为空）
-      auditLog.setTenantId(DataScope.currentTenantId().orElse(null));
-    }
+    // 平台用户没有所属租户，记录其正在操作的租户（可能为空）
+    String userTenant = currentUser == null ? null : currentUser.getTenantId();
+    TenantRowEntity.assign(auditLog,
+        StringUtils.isBlank(userTenant) ? DataScope.currentTenantId().orElse(null) : userTenant);
 
     // 补充注解信息
     Method method = ((org.aspectj.lang.reflect.MethodSignature) joinPoint.getSignature()).getMethod();
@@ -176,7 +182,7 @@ public class AuditLogAspect {
   }
 
   /** 租户已写入日志实体，以系统身份保存：平台用户可能没有当前租户，用户所属租户也可能与当前租户不同。 */
-  private void saveAsync(AuditLogEntity auditLog) {
+  private void saveAsync(AuditLogEntityBase auditLog) {
     asyncWorker.exec(() -> DataScope.runAsSystem("save audit log", () -> auditLogService.save(auditLog)));
   }
 

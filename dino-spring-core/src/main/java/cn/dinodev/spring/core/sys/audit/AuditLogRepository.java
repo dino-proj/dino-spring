@@ -10,6 +10,6 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @author Cody Lu
  */
 
-public interface AuditLogRepository extends DinoRepository<AuditLogEntity, Long> {
+public interface AuditLogRepository extends DinoRepository<AuditLogEntityBase, Long> {
 
 }

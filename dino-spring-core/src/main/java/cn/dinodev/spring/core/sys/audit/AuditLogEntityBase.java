@@ -4,20 +4,21 @@
 package cn.dinodev.spring.core.sys.audit;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import jakarta.persistence.MappedSuperclass;
 import jakarta.validation.constraints.Size;
 
-import cn.dinodev.spring.data.domain.TenantRowEntityBase;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 import lombok.experimental.FieldNameConstants;
+import cn.dinodev.spring.data.domain.EntityBase;
 
 /**
- * 操作日志
+ * 操作日志实体基类，应用继承后对应的仓库与服务才可用，表名约定为 {@code sys_auditlog}。
+ * <p>
+ * 需要按租户隔离时再实现 {@link cn.dinodev.spring.data.domain.TenantRowEntity}，不实现则所有数据共用。
  *
  * @author Cody Lu
  */
@@ -25,9 +26,8 @@ import lombok.experimental.FieldNameConstants;
 @EqualsAndHashCode(callSuper = true)
 @Accessors(chain = true)
 @FieldNameConstants
-@Entity
-@Table(name = "sys_auditlog")
-public class AuditLogEntity extends TenantRowEntityBase<Long> {
+@MappedSuperclass
+public abstract class AuditLogEntityBase extends EntityBase<Long> {
 
   /**
    * 业务对象

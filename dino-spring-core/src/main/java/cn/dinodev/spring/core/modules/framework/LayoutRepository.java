@@ -10,5 +10,5 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @Date: 2021/11/24 10:14
  */
 
-public interface LayoutRepository extends DinoRepository<LayoutEntity, Long> {
+public interface LayoutRepository extends DinoRepository<LayoutEntityBase, Long> {
 }

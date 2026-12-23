@@ -32,6 +32,12 @@ public record ColumnMeta(String property, String column, Class<?> javaType, Type
     boolean insertable, boolean updatable, boolean json, String jsonType,
     AttributeConverter<Object, Object> converter, Method getter, Method setter) {
 
+  /** 插入后不再更新的列。 */
+  ColumnMeta readOnly() {
+    return new ColumnMeta(property, column, javaType, genericType, id, insertable, false, json, jsonType, converter,
+        getter, setter);
+  }
+
   /**
    * 读取属性值。
    *

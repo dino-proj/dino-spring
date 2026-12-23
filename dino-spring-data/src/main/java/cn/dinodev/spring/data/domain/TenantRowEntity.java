@@ -23,4 +23,16 @@ public interface TenantRowEntity {
    * @param tenantId 租户ID
    */
   void setTenantId(String tenantId);
+
+  /**
+   * 实体按租户隔离时设置租户，否则忽略。
+   *
+   * @param entity 实体
+   * @param tenantId 租户ID
+   */
+  static void assign(Object entity, String tenantId) {
+    if (entity instanceof TenantRowEntity tenantEntity) {
+      tenantEntity.setTenantId(tenantId);
+    }
+  }
 }

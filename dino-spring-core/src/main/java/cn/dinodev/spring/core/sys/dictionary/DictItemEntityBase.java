@@ -3,19 +3,21 @@
 package cn.dinodev.spring.core.sys.dictionary;
 
 import cn.dinodev.spring.commons.Orderable;
-import cn.dinodev.spring.data.domain.TenantRowEntityBase;
+import cn.dinodev.spring.data.domain.EntityBase;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
+import jakarta.persistence.MappedSuperclass;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
+ * 数据字典项实体基类，应用继承后对应的仓库与服务才可用，表名约定为 {@code sys_dictionary_item}。
+ * <p>
+ * 需要按租户隔离时再实现 {@link cn.dinodev.spring.data.domain.TenantRowEntity}，不实现则所有数据共用。
+ * 建议的索引：索引 tenant_id（分租户时）,key,item_code。
  *
  * @author Cody Lu
  * @date 2023-08-10 05:30:27
@@ -23,9 +25,8 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Entity
-@Table(name = "sys_dictionary_item", indexes = @Index(name = "idx_sys_dictionary_item__tenant_key_itemcode", columnList = "tenant_id,key,item_code"))
-public class DictItemEntity extends TenantRowEntityBase<Long> implements Orderable {
+@MappedSuperclass
+public abstract class DictItemEntityBase extends EntityBase<Long> implements Orderable {
 
   @Schema(description = "字典键值")
   @NotNull(message = "数据字典键值不能为空！")

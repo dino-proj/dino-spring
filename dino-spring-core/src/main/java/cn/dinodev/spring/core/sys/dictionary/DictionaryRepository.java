@@ -11,7 +11,7 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @author Cody Lu
  */
 
-public interface DictionaryRepository extends DinoRepository<DictionaryEntity, Long> {
+public interface DictionaryRepository extends DinoRepository<DictionaryEntityBase, Long> {
 
   /**
    * @param key 字典 key

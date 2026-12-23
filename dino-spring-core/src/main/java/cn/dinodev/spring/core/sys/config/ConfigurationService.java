@@ -68,7 +68,7 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
     var config = configRepository().queryEffectiveProperty(ContextHelper.currentTenantId(), key, scope, scopeValue, false)
         .orElseGet(() -> {
           var entity = newEntity();
-          entity.setKey(key).setScope(scope).setScopeValue(scopeValue).setTenantId(ContextHelper.currentTenantId());
+          entity.setKey(key).setScope(scope).setScopeValue(scopeValue);
           return entity;
         });
 

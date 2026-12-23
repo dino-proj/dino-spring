@@ -18,7 +18,6 @@ import cn.dinodev.sql.builder.WhereGroup;
 import cn.dinodev.spring.commons.Scope;
 import cn.dinodev.spring.data.repository.DinoRepository;
 import cn.dinodev.spring.data.repository.NoRepositoryBean;
-import cn.dinodev.spring.data.scope.DataScope;
 
 /**
  *
@@ -47,7 +46,7 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
    * @return
    */
   default List<T> queryPropertiesByKeyInScopeNames(String tenantId, String key, List<String> scopeNames) {
-    return DataScope.runAsTenant(tenantId,
+    return inTenant(tenantId,
         () -> list(select().eq(column("conf_key"), key).in(column("scope"), scopeNames)));
   }
 
@@ -76,7 +75,7 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
    */
   default Optional<T> queryEffectiveProperty(String tenantId, String key, @Nonnull Scope scope, String scopeValue,
       boolean inherit) {
-    return DataScope.runAsTenant(tenantId,
+    return inTenant(tenantId,
         () -> list(select().eq(column("conf_key"), key).anyOf(g -> matchScope(g, scope, scopeValue, inherit))))
             .stream().reduce(this::prorityProperty);
   }
@@ -92,7 +91,7 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
    */
   default Map<String, T> queryEffectiveProperties(String tenantId, String group, @Nonnull Scope scope,
       String scopeValue) {
-    return DataScope.runAsTenant(tenantId,
+    return inTenant(tenantId,
         () -> list(
             select().startsWith(column("conf_key"), group).anyOf(g -> matchScope(g, scope, scopeValue, true))))
                 .stream().collect(Collectors.toMap(p -> p.getKey().substring(group.length()), Function.identity(),
@@ -132,7 +131,7 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
    */
   default List<T> queryPropertiesByGroupInScope(String tenantId, String group, @Nonnull Scope... scopes) {
     final List<String> names = scopeNames(scopes);
-    return DataScope.runAsTenant(tenantId,
+    return inTenant(tenantId,
         () -> list(select().startsWith(column("conf_key"), group).in(column("scope"), names)));
   }
 
@@ -144,7 +143,7 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
    * @return
    */
   default List<T> queryPropertiesByKeyPatternInScopeNames(String tenantId, String keyPattern, List<String> scopeNames) {
-    return DataScope.runAsTenant(tenantId,
+    return inTenant(tenantId,
         () -> list(select().likePattern(column("conf_key"), keyPattern).in(column("scope"), scopeNames)));
   }
 

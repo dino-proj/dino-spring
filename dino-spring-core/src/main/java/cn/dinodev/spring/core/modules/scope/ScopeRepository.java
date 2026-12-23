@@ -13,7 +13,7 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @date 2022-03-30 17:14:41
  */
 
-public interface ScopeRepository extends DinoRepository<ScopeEntity, Long> {
+public interface ScopeRepository extends DinoRepository<ScopeEntityBase, Long> {
 
   /**
    * 按规则 hash 查询当前租户下的 scope id

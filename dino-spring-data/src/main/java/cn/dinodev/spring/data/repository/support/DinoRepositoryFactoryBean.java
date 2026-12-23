@@ -21,14 +21,17 @@ public class DinoRepositoryFactoryBean<R extends DinoRepository<?, ?>> implement
     InitializingBean {
 
   private final Class<R> repositoryInterface;
+  private final Class<?> entityClass;
   private BeanFactory beanFactory;
   private R repository;
 
   /**
    * @param repositoryInterface 仓库接口
+   * @param entityClass 实际的实体，为 null 时使用仓库声明的实体类型
    */
-  public DinoRepositoryFactoryBean(final Class<R> repositoryInterface) {
+  public DinoRepositoryFactoryBean(final Class<R> repositoryInterface, final Class<?> entityClass) {
     this.repositoryInterface = repositoryInterface;
+    this.entityClass = entityClass;
   }
 
   @Override
@@ -38,7 +41,7 @@ public class DinoRepositoryFactoryBean<R extends DinoRepository<?, ?>> implement
 
   @Override
   public void afterPropertiesSet() {
-    repository = RepositoryProxies.create(repositoryInterface, beanFactory.getBean(RepositoryContext.class));
+    repository = RepositoryProxies.create(repositoryInterface, entityClass, beanFactory.getBean(RepositoryContext.class));
   }
 
   @Override

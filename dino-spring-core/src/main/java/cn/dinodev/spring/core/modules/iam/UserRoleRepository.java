@@ -22,10 +22,8 @@ import cn.dinodev.spring.data.repository.DinoRepository;
  * @date 2022-05-06 08:30:43
  */
 
-public interface UserRoleRepository extends DinoRepository<UserRoleEntity, Long> {
+public interface UserRoleRepository extends DinoRepository<UserRoleEntityBase, Long> {
 
-  /** 租户列。 */
-  String COLUMN_TENANT_ID = "tenant_id";
   /** 用户类型列。 */
   String COLUMN_USER_TYPE = "user_type";
   /** 用户ID列。 */
@@ -44,17 +42,19 @@ public interface UserRoleRepository extends DinoRepository<UserRoleEntity, Long>
    */
   @Transactional(rollbackFor = Exception.class)
   default Optional<Integer> addUserRoles(String tenantId, String userType, String userId, List<Long> roleIds) {
-    return DataScope.runAsTenant(tenantId, () -> {
+    return inTenant(tenantId, () -> {
       var sql = select().columns("id", COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId)
           .in(COLUMN_ROLE_ID, roleIds);
       var existRoles = this.queryForMap(sql, COLUMN_ROLE_ID, Long.class, "id", Long.class);
       roleIds.stream().filter(roleId -> !existRoles.containsKey(roleId))
-          .map(roleId -> UserRoleEntity.builder()
-              .userType(userType)
-              .userId(userId)
-              .roleId(roleId)
-              .status(Code.STATUS.OK.getName())
-              .build())
+          .map(roleId -> {
+            var userRole = newEntity();
+            userRole.setUserType(userType);
+            userRole.setUserId(userId);
+            userRole.setRoleId(roleId);
+            userRole.setStatus(Code.STATUS.OK.getName());
+            return userRole;
+          })
           .forEach(this::insert);
       return Optional.of(roleIds.size());
     });
@@ -75,7 +75,7 @@ public interface UserRoleRepository extends DinoRepository<UserRoleEntity, Long>
     if (roleIds == null || roleIds.isEmpty()) {
       return Optional.of(0);
     }
-    return DataScope.runAsTenant(tenantId, () -> Optional.of(this.deleteWhere(w -> w.eq(COLUMN_USER_TYPE, userType)
+    return inTenant(tenantId, () -> Optional.of(this.deleteWhere(w -> w.eq(COLUMN_USER_TYPE, userType)
         .eq(COLUMN_USER_ID, userId).in(COLUMN_ROLE_ID, roleIds))));
   }
 
@@ -89,7 +89,7 @@ public interface UserRoleRepository extends DinoRepository<UserRoleEntity, Long>
    */
   @Transactional(rollbackFor = Exception.class)
   default int removeAllUserRoles(String tenantId, String userType, String userId) {
-    return DataScope.runAsTenant(tenantId,
+    return inTenant(tenantId,
         () -> this.deleteWhere(w -> w.eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId)));
   }
 
@@ -107,7 +107,7 @@ public interface UserRoleRepository extends DinoRepository<UserRoleEntity, Long>
           () -> queryList(select().column(COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId),
               Long.class));
     }
-    return DataScope.runAsTenant(tenantId, () -> queryList(
+    return inTenant(tenantId, () -> queryList(
         select().column(COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId), Long.class));
   }
 
@@ -121,7 +121,7 @@ public interface UserRoleRepository extends DinoRepository<UserRoleEntity, Long>
    * @return 角色ID
    */
   default Page<Long> listUserRoles(String tenantId, String userType, String userId, PageRequest pageable) {
-    return DataScope.runAsTenant(tenantId, () -> this.page(
+    return inTenant(tenantId, () -> this.page(
         select().column(COLUMN_ROLE_ID).eq(COLUMN_USER_TYPE, userType).eq(COLUMN_USER_ID, userId), pageable,
         Long.class));
   }

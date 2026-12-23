@@ -20,7 +20,6 @@ import cn.dinodev.spring.data.domain.IdGenerator;
 import cn.dinodev.spring.data.jdbc.JsonParameterMode;
 import cn.dinodev.spring.data.jdbc.ValueCodec;
 import cn.dinodev.spring.data.repository.support.RepositoryContext;
-import cn.dinodev.spring.data.scope.DataScope;
 import cn.dinodev.spring.data.scope.TenantNaming;
 import cn.dinodev.sql.dialect.Dialect;
 import lombok.extern.slf4j.Slf4j;
@@ -81,16 +80,13 @@ public class DinoDataJdbcConfiguration {
    * @param tenantNaming 租户命名
    * @param idGenerator 主键生成
    * @param insertNullColumns 插入时为空的列是否显式写入 NULL（与 Spring Data JDBC 一致），默认省略以使用数据库默认值
-   * @param tenantOptional 是否允许没有租户，见 {@link DataScope#setTenantOptional(boolean)}
    * @return 仓库上下文
    */
   @Bean
   @ConditionalOnMissingBean
   RepositoryContext dinoRepositoryContext(final JdbcTemplate jdbcTemplate, final Dialect dialect,
       final ValueCodec codec, final TenantNaming tenantNaming, final IdGenerator idGenerator,
-      @Value("${dino.spring.data.insert-null-columns:false}") final boolean insertNullColumns,
-      @Value("${dino.spring.data.tenant-optional:false}") final boolean tenantOptional) {
-    DataScope.setTenantOptional(tenantOptional);
+      @Value("${dino.spring.data.insert-null-columns:false}") final boolean insertNullColumns) {
     return new RepositoryContext(jdbcTemplate, dialect, codec, tenantNaming, idGenerator, insertNullColumns);
   }
 

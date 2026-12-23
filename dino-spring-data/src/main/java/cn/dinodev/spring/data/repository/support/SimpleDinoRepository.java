@@ -251,6 +251,14 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
     return out;
   }
 
+  /** 仓库以实体基类声明时，调用方只知道基类；读取为实际实体。 */
+  @SuppressWarnings("unchecked")
+  private <R> Class<R> resultType(final Class<R> type) {
+    final boolean entityBase = !type.isInterface() && java.lang.reflect.Modifier.isAbstract(type.getModifiers())
+        && type.isAssignableFrom(entityType);
+    return entityBase ? (Class<R>) entityType : type;
+  }
+
   private SqlFragment build(final SqlBuilder sql) {
     ScopedBuilders.requireScoped(sql);
     final SqlFragment fragment = sql.build();
@@ -274,7 +282,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   @Override
   public <R> List<R> queryList(final SelectSqlBuilder sql, final Class<R> type) {
     final SqlFragment fragment = build(sql);
-    return ctx.jdbc().query(fragment.sql(), ctx.rowMappers().forType(type), params(fragment));
+    return ctx.jdbc().query(fragment.sql(), ctx.rowMappers().forType(resultType(type)), params(fragment));
   }
 
   @Override
@@ -306,7 +314,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
       ps.setMaxRows(maxRows);
       bind(ps, args);
       return ps;
-    }, ctx.rowMappers().forType(type));
+    }, ctx.rowMappers().forType(resultType(type)));
   }
 
   @Override
@@ -378,7 +386,7 @@ public class SimpleDinoRepository<T, K> implements DinoRepository<T, K> {
   @Override
   public <R> List<R> nativeQuery(final String sql, final Map<String, ?> params, final Class<R> type) {
     final MapSqlParameterSource source = nativeParams(sql, params);
-    return namedJdbc().query(sql, source, ctx.rowMappers().forEntity(type));
+    return namedJdbc().query(sql, source, ctx.rowMappers().forEntity(resultType(type)));
   }
 
   @Override

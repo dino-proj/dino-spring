@@ -4,10 +4,8 @@
 package cn.dinodev.spring.core.modules.task;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import jakarta.persistence.MappedSuperclass;
 
-import cn.dinodev.spring.data.domain.TenantRowEntityBase;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -15,8 +13,12 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
+import cn.dinodev.spring.data.domain.EntityBase;
 
 /**
+ * 异步任务实体基类，应用继承后对应的仓库与服务才可用，表名约定为 {@code sys_task}。
+ * <p>
+ * 需要按租户隔离时再实现 {@link cn.dinodev.spring.data.domain.TenantRowEntity}，不实现则所有数据共用。
  *
  * @author Cody Lu
  */
@@ -26,9 +28,8 @@ import lombok.experimental.SuperBuilder;
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
-@Entity
-@Table(name = "sys_task")
-public class TaskEntity extends TenantRowEntityBase<String> {
+@MappedSuperclass
+public abstract class TaskEntityBase extends EntityBase<String> {
 
   @Schema(description = "任务的名称", maxLength = 256)
   @Column(name = "task_name", length = 256, nullable = false)

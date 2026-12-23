@@ -56,7 +56,7 @@ public class IamService {
   public List<String> getUserPermissions(String tenantId, String userType, String userId) {
     var roles = userRoleRepository.getUserRoles(tenantId, userType, userId);
     var roleEntities = roleRepository.findAllById(roles);
-    return roleEntities.stream().map(RoleEntity::getPermissions).flatMap(List<String>::stream)
+    return roleEntities.stream().map(RoleEntityBase::getPermissions).flatMap(List<String>::stream)
         .collect(Collectors.toList());
   }
 
@@ -71,7 +71,7 @@ public class IamService {
   public List<String> getUserRoles(String tenantId, String userType, String userId) {
     var roles = userRoleRepository.getUserRoles(tenantId, userType, userId);
     var roleEntities = roleRepository.findAllById(roles);
-    return roleEntities.stream().map(RoleEntity::getCode).collect(Collectors.toList());
+    return roleEntities.stream().map(RoleEntityBase::getCode).collect(Collectors.toList());
   }
 
   /**

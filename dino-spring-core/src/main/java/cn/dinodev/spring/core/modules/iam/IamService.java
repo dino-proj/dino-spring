@@ -48,13 +48,12 @@ public class IamService {
   /**
    * 获取用户的所有权限
    *
-   * @param tenantId 租户 ID
    * @param userType 用户类型
    * @param userId 用户 ID
    * @return 权限列表
    */
-  public List<String> getUserPermissions(String tenantId, String userType, String userId) {
-    var roles = userRoleRepository.getUserRoles(tenantId, userType, userId);
+  public List<String> getUserPermissions(String userType, String userId) {
+    var roles = userRoleRepository.getUserRoles(userType, userId);
     var roleEntities = roleRepository.findAllById(roles);
     return roleEntities.stream().map(RoleEntityBase::getPermissions).flatMap(List<String>::stream)
         .collect(Collectors.toList());
@@ -63,13 +62,12 @@ public class IamService {
   /**
    * 获取用户的所有角色编码
    *
-   * @param tenantId 租户 ID
    * @param userType 用户类型
    * @param userId 用户 ID
    * @return 角色编码列表
    */
-  public List<String> getUserRoles(String tenantId, String userType, String userId) {
-    var roles = userRoleRepository.getUserRoles(tenantId, userType, userId);
+  public List<String> getUserRoles(String userType, String userId) {
+    var roles = userRoleRepository.getUserRoles(userType, userId);
     var roleEntities = roleRepository.findAllById(roles);
     return roleEntities.stream().map(RoleEntityBase::getCode).collect(Collectors.toList());
   }
@@ -77,15 +75,14 @@ public class IamService {
   /**
    * 分页获取用户的角色列表
    *
-   * @param tenantId 租户 ID
    * @param userType 用户类型
    * @param userId 用户 ID
    * @param pageable 分页参数
    * @return 角色分页结果
    */
-  public Page<RoleVo> listUserRoles(String tenantId, String userType, String userId,
+  public Page<RoleVo> listUserRoles(String userType, String userId,
       PageRequest pageable) {
-    var roles = userRoleRepository.listUserRoles(tenantId, userType, userId, pageable);
+    var roles = userRoleRepository.listUserRoles(userType, userId, pageable);
     var roleIds = roles.getContent();
     if (CollectionUtils.isNotEmpty(roleIds)) {
       var roleVos = roleRepository.queryList(roleRepository.select().in(roleRepository.column("id"), roleIds),
@@ -98,39 +95,36 @@ public class IamService {
   /**
    * 为用户授予角色
    *
-   * @param tenantId 租户 ID
    * @param userType 用户类型
    * @param userId 用户 ID
    * @param roleIds 角色 ID 列表
    * @return 授予的角色数量
    */
-  public int grantRoles(String tenantId, String userType, String userId, List<Long> roleIds) {
-    return userRoleRepository.addUserRoles(tenantId, userType, userId, roleIds).orElse(0);
+  public int grantRoles(String userType, String userId, List<Long> roleIds) {
+    return userRoleRepository.addUserRoles(userType, userId, roleIds).orElse(0);
   }
 
   /**
    * 撤销用户的角色
    *
-   * @param tenantId 租户 ID
    * @param userType 用户类型
    * @param userId 用户 ID
    * @param roleIds 角色 ID 列表
    * @return 撤销的角色数量
    */
-  public int revokeRoles(String tenantId, String userType, String userId, List<Long> roleIds) {
-    return userRoleRepository.removeUserRoles(tenantId, userType, userId, roleIds).orElse(0);
+  public int revokeRoles(String userType, String userId, List<Long> roleIds) {
+    return userRoleRepository.removeUserRoles(userType, userId, roleIds).orElse(0);
   }
 
   /**
    * 撤销用户的所有角色
    *
-   * @param tenantId 租户 ID
    * @param userType 用户类型
    * @param userId 用户 ID
    * @return 撤销的角色数量
    */
-  public int revokeUserRoles(String tenantId, String userType, String userId) {
-    return userRoleRepository.removeAllUserRoles(tenantId, userType, userId);
+  public int revokeUserRoles(String userType, String userId) {
+    return userRoleRepository.removeAllUserRoles(userType, userId);
   }
 
 }

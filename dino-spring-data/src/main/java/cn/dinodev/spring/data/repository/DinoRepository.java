@@ -73,19 +73,6 @@ public interface DinoRepository<T, K> {
   }
 
   /**
-   * 实体按租户隔离时以指定租户执行，否则直接执行并忽略 {@code tenantId}（可为空）。
-   *
-   * @param <R> 返回类型
-   * @param tenantId 租户ID
-   * @param action 操作
-   * @return 操作结果
-   */
-  default <R> R inTenant(final String tenantId, final java.util.function.Supplier<R> action) {
-    return entityMeta().isTenantable() ? cn.dinodev.spring.data.scope.DataScope.runAsTenant(tenantId, action)
-        : action.get();
-  }
-
-  /**
    * @return SQL 方言
    */
   Dialect dialect();

@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 
 import tools.jackson.databind.json.JsonMapper;
 
-import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.core.modules.framework.template.Template;
@@ -61,7 +60,7 @@ public class PageService extends ServiceBase<PageEntityBase, Long> {
     Template template = templateService.getByName(templateName);
     Assert.notNull(template, "模板不存在");
 
-    var entity = pageRepository.getOneByTemplateName(ContextHelper.currentTenantId(), templateName);
+    var entity = pageRepository.getOneByTemplateName(templateName);
     Page<T> page;
     if (entity.isPresent()) {
       page = projection(Page.class, entity);
@@ -85,7 +84,7 @@ public class PageService extends ServiceBase<PageEntityBase, Long> {
    */
   @SuppressWarnings("unchecked")
   public <T extends PageConfig> Page<T> getPageById(Long id, Class<T> cls) {
-    var entity = pageRepository.getOneById(ContextHelper.currentTenantId(), id);
+    var entity = pageRepository.findById(id);
     if (entity.isEmpty()) {
       return null;
     }
@@ -120,7 +119,7 @@ public class PageService extends ServiceBase<PageEntityBase, Long> {
    * @return 更新后的页面配置对象
    */
   public Page<PageConfig> updatePageConfigById(Long id, String title, PageConfig config) {
-    var entity = pageRepository.getOneById(ContextHelper.currentTenantId(), id);
+    var entity = pageRepository.findById(id);
     Assert.isTrue(entity.isPresent(), Status.CODE.FAIL_NOT_FOUND);
     entity.ifPresent(e -> {
       e.setConfig(config);
@@ -145,7 +144,7 @@ public class PageService extends ServiceBase<PageEntityBase, Long> {
       //自定义类型的需要新建
       pageEntity = newEntity().setTemplateName(template.getName());
     } else {
-      var entity = pageRepository.getOneByTemplateName(ContextHelper.currentTenantId(), template.getName());
+      var entity = pageRepository.getOneByTemplateName(template.getName());
       pageEntity = entity.orElseGet(() -> newEntity().setTemplateName(template.getName()));
     }
     pageEntity.setConfig(config);

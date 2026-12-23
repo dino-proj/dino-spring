@@ -29,71 +29,63 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
 
   /**
    * 根据Key查询一组属性
-   * @param tenantId
    * @param key
    * @param scopes
    * @return
    */
-  default List<T> queryPropertiesByKeyInScope(String tenantId, String key, @Nonnull Scope... scopes) {
-    return queryPropertiesByKeyInScopeNames(tenantId, key, scopeNames(scopes));
+  default List<T> queryPropertiesByKeyInScope(String key, @Nonnull Scope... scopes) {
+    return queryPropertiesByKeyInScopeNames(key, scopeNames(scopes));
   }
 
   /**
    * 根据Key查询一组属性
-   * @param tenantId
    * @param key
    * @param scopeNames Scope名称集合
    * @return
    */
-  default List<T> queryPropertiesByKeyInScopeNames(String tenantId, String key, List<String> scopeNames) {
-    return inTenant(tenantId,
-        () -> list(select().eq(column("conf_key"), key).in(column("scope"), scopeNames)));
+  default List<T> queryPropertiesByKeyInScopeNames(String key, List<String> scopeNames) {
+    return list(select().eq(column("conf_key"), key).in(column("scope"), scopeNames));
   }
 
   /**
    * 查询一个属性
    *
-   * @param tenantId
    * @param key
    * @param scopes
    * @return
    */
-  default Optional<T> queryOnePropertyByKeyInScope(String tenantId, String key, @Nonnull final Scope... scopes) {
-    var props = queryPropertiesByKeyInScope(tenantId, key, scopes);
+  default Optional<T> queryOnePropertyByKeyInScope(String key, @Nonnull final Scope... scopes) {
+    var props = queryPropertiesByKeyInScope(key, scopes);
     return props.stream().reduce(this::prorityProperty);
   }
 
   /**
    * 查询在指定作用域下生效的一个属性，匹配规则见 {@link #matchScope}
    *
-   * @param tenantId
    * @param key
    * @param scope 作用域
    * @param scopeValue 作用域的值，如用户ID
    * @param inherit 该作用域没有配置时，是否继承更低级别的作用域
    * @return
    */
-  default Optional<T> queryEffectiveProperty(String tenantId, String key, @Nonnull Scope scope, String scopeValue,
+  default Optional<T> queryEffectiveProperty(String key, @Nonnull Scope scope, String scopeValue,
       boolean inherit) {
-    return inTenant(tenantId,
-        () -> list(select().eq(column("conf_key"), key).anyOf(g -> matchScope(g, scope, scopeValue, inherit))))
+    return list(select().eq(column("conf_key"), key).anyOf(g -> matchScope(g, scope, scopeValue, inherit)))
             .stream().reduce(this::prorityProperty);
   }
 
   /**
    * 查询在指定作用域下生效的、以group开头的属性，匹配规则见 {@link #matchScope}
    *
-   * @param tenantId
    * @param group
    * @param scope 作用域
    * @param scopeValue 作用域的值，如用户ID
    * @return 以去掉 group 前缀的 Key 为键
    */
-  default Map<String, T> queryEffectiveProperties(String tenantId, String group, @Nonnull Scope scope,
+  default Map<String, T> queryEffectiveProperties(String group, @Nonnull Scope scope,
       String scopeValue) {
-    return inTenant(tenantId,
-        () -> list(
-            select().startsWith(column("conf_key"), group).anyOf(g -> matchScope(g, scope, scopeValue, true))))
+    return list(
+            select().startsWith(column("conf_key"), group).anyOf(g -> matchScope(g, scope, scopeValue, true)))
                 .stream().collect(Collectors.toMap(p -> p.getKey().substring(group.length()), Function.identity(),
                     this::prorityProperty));
   }
@@ -124,27 +116,23 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
 
   /**
    * 获取以group开头的配置
-   * @param tenantId
    * @param group
    * @param scopes
    * @return
    */
-  default List<T> queryPropertiesByGroupInScope(String tenantId, String group, @Nonnull Scope... scopes) {
+  default List<T> queryPropertiesByGroupInScope(String group, @Nonnull Scope... scopes) {
     final List<String> names = scopeNames(scopes);
-    return inTenant(tenantId,
-        () -> list(select().startsWith(column("conf_key"), group).in(column("scope"), names)));
+    return list(select().startsWith(column("conf_key"), group).in(column("scope"), names));
   }
 
   /**
    * 获取Key匹配指定模式的配置
-   * @param tenantId
    * @param keyPattern LIKE 匹配模式
    * @param scopeNames Scope名称集合
    * @return
    */
-  default List<T> queryPropertiesByKeyPatternInScopeNames(String tenantId, String keyPattern, List<String> scopeNames) {
-    return inTenant(tenantId,
-        () -> list(select().likePattern(column("conf_key"), keyPattern).in(column("scope"), scopeNames)));
+  default List<T> queryPropertiesByKeyPatternInScopeNames(String keyPattern, List<String> scopeNames) {
+    return list(select().likePattern(column("conf_key"), keyPattern).in(column("scope"), scopeNames));
   }
 
   /**
@@ -159,14 +147,13 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
   /**
    * 查询属性，并放入Map
    *
-   * @param tenantId
    * @param group
    * @param scopes
    * @return
    */
-  default Map<String, T> queryMapPropertiesByGroupInScope(String tenantId, String group, Scope... scopes) {
+  default Map<String, T> queryMapPropertiesByGroupInScope(String group, Scope... scopes) {
     var start = group.length();
-    var props = queryPropertiesByGroupInScope(tenantId, group, scopes);
+    var props = queryPropertiesByGroupInScope(group, scopes);
     return props.stream().collect(Collectors.groupingBy(p -> p.getKey().substring(start)))//
         .entrySet().stream().collect(Collectors.toMap(//
             Map.Entry::getKey, //
@@ -185,12 +172,11 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
 
   /**
    * 删除属性
-   * @param tenantId
    * @param key
    * @param scope
    * @param scopeValue
    */
-  default void removeProperty(String tenantId, String key, @Nonnull Scope scope, String scopeValue) {
-    queryEffectiveProperty(tenantId, key, scope, scopeValue, false).ifPresent(c -> this.deleteById(c.getId()));
+  default void removeProperty(String key, @Nonnull Scope scope, String scopeValue) {
+    queryEffectiveProperty(key, scope, scopeValue, false).ifPresent(c -> this.deleteById(c.getId()));
   }
 }

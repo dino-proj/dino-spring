@@ -80,14 +80,4 @@ public interface Tenant extends Serializable {
   static boolean isSys(String tenantId) {
     return TENANT_SYS.equals(tenantId);
   }
-
-  /**
-   * 取租户ID，租户为空时返回 null（应用不分租户时请求中没有租户）。
-   *
-   * @param tenant 租户，可为空
-   * @return 租户ID
-   */
-  static String idOf(Tenant tenant) {
-    return tenant == null ? null : tenant.getId();
-  }
 }

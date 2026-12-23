@@ -7,7 +7,6 @@ import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.commons.request.PageReq;
 import cn.dinodev.spring.commons.response.PageResponse;
 import cn.dinodev.spring.commons.response.Response;
-import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.core.annotion.param.ParamPageable;
 import cn.dinodev.spring.core.annotion.param.ParamTenant;
 import cn.dinodev.spring.core.controller.ControllerBase;
@@ -33,16 +32,14 @@ public interface WalletControllerBase
 
   /**
    * 获取账户信息
-   * @param tenant
    * @return
    */
   @Operation(summary = "获取登录账户信息")
   @ParamTenant
   @GetMapping("/info")
   @CheckPermission(":wallet.info")
-  default Response<WalletVo> getSummary(Tenant tenant) {
-    var wallet = walletService().getOrCreateAccountByOwner(Tenant.idOf(tenant),
-        ContextHelper.currentUser().getId().toString(),
+  default Response<WalletVo> getSummary() {
+    var wallet = walletService().getOrCreateAccountByOwner(ContextHelper.currentUser().getId().toString(),
         walletType());
 
     return Response.success(walletService().projection(WalletVo.class, wallet));
@@ -50,7 +47,6 @@ public interface WalletControllerBase
 
   /**
    * 获取流水
-   * @param tenant
    * @param pageReq
    * @return
    */
@@ -59,11 +55,10 @@ public interface WalletControllerBase
   @ParamPageable
   @GetMapping("/bills")
   @CheckPermission(":wallet.bills")
-  default PageResponse<WalletBillVo> getBills(Tenant tenant, PageReq pageReq) {
-    var wallet = walletService().getOrCreateAccountByOwner(Tenant.idOf(tenant),
-        ContextHelper.currentUser().getId().toString(),
+  default PageResponse<WalletBillVo> getBills(PageReq pageReq) {
+    var wallet = walletService().getOrCreateAccountByOwner(ContextHelper.currentUser().getId().toString(),
         walletType());
     return PageResponse
-        .success(walletService().listBills(Tenant.idOf(tenant), wallet.getId(), pageReq.pageable(), WalletBillVo.class));
+        .success(walletService().listBills(wallet.getId(), pageReq.pageable(), WalletBillVo.class));
   }
 }

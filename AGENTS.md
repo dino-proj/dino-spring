@@ -63,7 +63,7 @@ public interface WalletRepository extends DinoRepository<WalletEntityBase, Long>
 
 ### 框架自带的表
 - 框架只提供抽象的 `XxxEntityBase`（token、角色、任务、字典、钱包等），具体实体由应用定义；是否分租户只取决于应用的实体是否实现 `TenantRowEntity`。仓库以基类声明（`DinoRepository<RoleEntityBase, Long>`），`DinoRepositoryRegistrar` 启动时绑定应用中唯一的具体实体。
-- 框架代码不要 `new` 具体实体，用 `newEntity()`；设置租户用 `TenantRowEntity.assign(entity, tenantId)`；按 `tenantId` 参数查询用 `inTenant(tenantId, ...)`，不要直接 `runAsTenant`；请求中的租户可能为空，用 `Tenant.idOf(tenant)`。基类上不要加 `@Table`。
+- 框架代码不要 `new` 具体实体，用 `newEntity()`；设置租户用 `TenantRowEntity.assign(entity, tenantId)`；仓库与服务方法不接收 `tenantId` 参数，租户只取自当前作用域（例外：登录凭据中的租户、按租户密钥验签、租户自身的查询）。基类上不要加 `@Table`。
 - 新增框架实体时在 `TenantEntities`（测试）补充分租户的定义；不分租户的场景在 `UntenantedAppTest` 覆盖。
 
 ### 实体映射

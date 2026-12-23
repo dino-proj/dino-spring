@@ -10,7 +10,6 @@ import jakarta.annotation.Nonnull;
 
 import org.apache.commons.lang3.Strings;
 import cn.dinodev.spring.commons.Scope;
-import cn.dinodev.spring.commons.context.ContextHelper;
 import cn.dinodev.spring.core.service.impl.ServiceBase;
 
 /**
@@ -35,7 +34,7 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
    * @return
    */
   public Property getProperty(String key, @Nonnull final Scope scope, String scopeValue) {
-    var config = configRepository().queryEffectiveProperty(ContextHelper.currentTenantId(), key, scope,
+    var config = configRepository().queryEffectiveProperty(key, scope,
         scopeValue, true);
     return this.projection(Property.class, config);
   }
@@ -50,7 +49,7 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
   public Map<String, Property> getGroupProperties(String group, @Nonnull final Scope scope, String scopeValue) {
     final Map<String, Property> props = new HashMap<>(8);
     group = Strings.CS.appendIfMissing(group, ".", ".");
-    var config = configRepository().queryEffectiveProperties(ContextHelper.currentTenantId(), group, scope,
+    var config = configRepository().queryEffectiveProperties(group, scope,
         scopeValue);
     config.forEach((k, v) -> props.put(k, this.projection(Property.class, v)));
     return projection(Property.class, config);
@@ -65,7 +64,7 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
    * @return
    */
   public Property saveProperty(String key, @Nonnull final Scope scope, String scopeValue, Object value) {
-    var config = configRepository().queryEffectiveProperty(ContextHelper.currentTenantId(), key, scope, scopeValue, false)
+    var config = configRepository().queryEffectiveProperty(key, scope, scopeValue, false)
         .orElseGet(() -> {
           var entity = newEntity();
           entity.setKey(key).setScope(scope).setScopeValue(scopeValue);

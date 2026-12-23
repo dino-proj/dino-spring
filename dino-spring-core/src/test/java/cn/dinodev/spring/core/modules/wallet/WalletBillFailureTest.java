@@ -36,7 +36,7 @@ class WalletBillFailureTest {
     final WalletService service = new WalletService(wallets, bills);
 
     final var bill = new WalletBillEntity();
-    assertThrows(DataIntegrityViolationException.class, () -> service.updateBalance("ta", 1L, 10L, bill));
+    assertThrows(DataIntegrityViolationException.class, () -> service.updateBalance(1L, 10L, bill));
     verify(wallets, times(1)).updateByIdWithVersion(any(), anyMap(), any());
   }
 }

@@ -65,18 +65,18 @@ class UntenantedAppTest {
   }
 
   @Test
-  @DisplayName("角色：租户为空时可授予、查询、撤销")
+  @DisplayName("角色：没有租户时可授予、查询、撤销")
   void roles() {
     final var role = roles.newEntity();
     role.setCode("admin");
     role.setName("管理员");
     role.setPermissions(List.of("a:b"));
     final Long roleId = roles.insert(role).getId();
-    assertEquals(1, iamService.grantRoles(null, "admin", "7", List.of(roleId)));
-    assertEquals(List.of("a:b"), iamService.getUserPermissions(null, "admin", "7"));
-    assertEquals(List.of("admin"), iamService.getUserRoles(null, "admin", "7"));
-    assertEquals(1, iamService.revokeRoles(null, "admin", "7", List.of(roleId)));
-    assertTrue(iamService.getUserRoles(null, "admin", "7").isEmpty());
+    assertEquals(1, iamService.grantRoles("admin", "7", List.of(roleId)));
+    assertEquals(List.of("a:b"), iamService.getUserPermissions("admin", "7"));
+    assertEquals(List.of("admin"), iamService.getUserRoles("admin", "7"));
+    assertEquals(1, iamService.revokeRoles("admin", "7", List.of(roleId)));
+    assertTrue(iamService.getUserRoles("admin", "7").isEmpty());
   }
 
   @Test
@@ -95,9 +95,9 @@ class UntenantedAppTest {
   @DisplayName("用户表没有租户列时按手机号、登录名查询")
   void users() {
     jdbc.update("INSERT INTO app_user (mobile, login_name, status) VALUES ('139', 'bob', 'ok')");
-    assertEquals("bob", users.findUserByMobile(null, "139").orElseThrow().getLoginName());
-    final var bob = users.findUserByLoginName(null, "bob").orElseThrow();
-    users.updateLastLogin(null, bob.getId());
+    assertEquals("bob", users.findUserByMobile("139").orElseThrow().getLoginName());
+    final var bob = users.findUserByLoginName("bob").orElseThrow();
+    users.updateLastLogin(bob.getId());
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM app_user WHERE last_login_at IS NOT NULL", Integer.class));
   }
 

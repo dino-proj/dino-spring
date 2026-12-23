@@ -263,23 +263,24 @@ class CorePostgresIntegrationTest {
       role.setPermissions(List.of("sys.iam:grant", "sys.user:read"));
       return roleRepository.insert(role).getId();
     });
-    assertEquals(1, iamService.grantRoles("ta", "admin", "u1", List.of(roleId)));
-    assertEquals(1, iamService.grantRoles("ta", "admin", "u1", List.of(roleId)));
+    requestTenant("ta");
+    assertEquals(1, iamService.grantRoles("admin", "u1", List.of(roleId)));
+    assertEquals(1, iamService.grantRoles("admin", "u1", List.of(roleId)));
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM iam_user_role", Long.class), "no duplicate grant");
     requestTenant("ta");
-    assertEquals(List.of("admin"), iamService.getUserRoles("ta", "admin", "u1"));
+    assertEquals(List.of("admin"), iamService.getUserRoles("admin", "u1"));
     requestTenant("tb");
-    assertTrue(iamService.getUserRoles("tb", "admin", "u1").isEmpty(), "other tenant sees nothing");
+    assertTrue(iamService.getUserRoles("admin", "u1").isEmpty(), "other tenant sees nothing");
 
     requestTenant("ta");
-    assertEquals(List.of("sys.iam:grant", "sys.user:read"), iamService.getUserPermissions("ta", "admin", "u1"));
-    assertEquals(1, iamService.listUserRoles("ta", "admin", "u1", PageRequest.of(0, 10)).getTotalElements());
+    assertEquals(List.of("sys.iam:grant", "sys.user:read"), iamService.getUserPermissions("admin", "u1"));
+    assertEquals(1, iamService.listUserRoles("admin", "u1", PageRequest.of(0, 10)).getTotalElements());
 
-    assertEquals(0, iamService.revokeRoles("ta", "admin", "u1", List.of()));
-    assertEquals(0, iamService.revokeRoles("ta", "admin", "u1", null));
-    assertEquals(List.of("admin"), iamService.getUserRoles("ta", "admin", "u1"), "empty list revokes nothing");
-    iamService.revokeUserRoles("ta", "admin", "u1");
-    assertTrue(iamService.getUserRoles("ta", "admin", "u1").isEmpty(), "revokeUserRoles removes all roles");
+    assertEquals(0, iamService.revokeRoles("admin", "u1", List.of()));
+    assertEquals(0, iamService.revokeRoles("admin", "u1", null));
+    assertEquals(List.of("admin"), iamService.getUserRoles("admin", "u1"), "empty list revokes nothing");
+    iamService.revokeUserRoles("admin", "u1");
+    assertTrue(iamService.getUserRoles("admin", "u1").isEmpty(), "revokeUserRoles removes all roles");
   }
 
   @Test
@@ -287,22 +288,22 @@ class CorePostgresIntegrationTest {
   void wallet() {
     jdbc.update("DELETE FROM sys_wallet; DELETE FROM sys_wallet_bills");
     requestTenant("ta");
-    final var account = walletService.getOrCreateAccountByOwner("ta", "owner1", () -> "cash");
+    final var account = walletService.getOrCreateAccountByOwner("owner1", () -> "cash");
     assertNotNull(account.getId());
-    assertEquals(account.getId(), walletService.getOrCreateAccountByOwner("ta", "owner1", () -> "cash").getId());
+    assertEquals(account.getId(), walletService.getOrCreateAccountByOwner("owner1", () -> "cash").getId());
 
-    assertTrue(walletService.updateBalance("ta", account.getId(), 100L, new WalletBillEntity()));
-    assertTrue(walletService.updateBalance("ta", account.getId(), -30L, new WalletBillEntity()));
-    assertTrue(walletService.lockBalance("ta", account.getId(), 20L, new WalletBillEntity()));
+    assertTrue(walletService.updateBalance(account.getId(), 100L, new WalletBillEntity()));
+    assertTrue(walletService.updateBalance(account.getId(), -30L, new WalletBillEntity()));
+    assertTrue(walletService.lockBalance(account.getId(), 20L, new WalletBillEntity()));
     final var loaded = walletService.getById(account.getId());
     assertEquals(50L, loaded.getBalance());
     assertEquals(20L, loaded.getLockBalance());
     assertEquals(30L, loaded.getDisburse());
     assertEquals(3L, loaded.getVersion());
-    assertEquals(3, walletService.listBills("ta", account.getId(), PageRequest.of(0, 2)).getTotalElements());
+    assertEquals(3, walletService.listBills(account.getId(), PageRequest.of(0, 2)).getTotalElements());
 
     requestTenant("tb");
-    assertThrows(Exception.class, () -> walletService.updateBalance("tb", account.getId(), 1L,
+    assertThrows(Exception.class, () -> walletService.updateBalance(account.getId(), 1L,
         new WalletBillEntity()), "other tenant cannot touch the wallet");
   }
 
@@ -360,8 +361,11 @@ class CorePostgresIntegrationTest {
     assertEquals("dark", configService.getGroupProperties("ui", user, "u1").get("theme").getValue());
     assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM it_config", Long.class));
 
-    configRepository.removeProperty("ta", "ui.theme", user, "u3");
-    configRepository.removeProperty("ta", "ui.theme", user, "u1");
+    DataScope.runAsTenant("tb", () -> {
+      assertNull(configService.getProperty("ui.theme", user, "u3"), "explicit scope wins over the request tenant");
+    });
+    configRepository.removeProperty("ui.theme", user, "u3");
+    configRepository.removeProperty("ui.theme", user, "u1");
     assertEquals("tenant2", configService.getProperty("ui.theme", user, "u1").getValue());
     assertEquals("blue", configService.getProperty("ui.theme", user, "u2").getValue());
   }

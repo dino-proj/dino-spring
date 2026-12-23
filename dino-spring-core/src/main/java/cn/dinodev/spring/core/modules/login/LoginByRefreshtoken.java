@@ -14,6 +14,7 @@ import cn.dinodev.spring.commons.response.Response;
 import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.commons.utils.Assert;
+import cn.dinodev.spring.core.entity.Code;
 import cn.dinodev.spring.core.sys.token.TokenPrincaple;
 import cn.dinodev.spring.core.sys.user.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,6 +47,7 @@ public interface LoginByRefreshtoken<U extends User<K>, K extends Serializable>
     UserService<U, K> userService = userServiceProvider().resolveUserService(userType);
     U user = userService.getUserById(userType, body.getUserId()).orElse(null);
     Assert.notNull(user, Status.CODE.FAIL_USER_NOT_EXIST);
+    Assert.isTrue(Code.STATUS.OK.getName().equalsIgnoreCase(user.getStatus()), Status.CODE.FAIL_LOGIN_DENNY);
 
     var pric = TokenPrincaple.builder().userId(body.getUserId()).userType(body.getUserType()).plt(req.getPlt())
         .guid(req.getGuid()).build();

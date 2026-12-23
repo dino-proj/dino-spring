@@ -35,8 +35,8 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
    * @return
    */
   public Property getProperty(String key, @Nonnull final Scope scope, String scopeValue) {
-    var config = configRepository().queryOnePropertyByKeyInScope(ContextHelper.currentTenantId(), key,
-        scope.lowerScopes(true));
+    var config = configRepository().queryEffectiveProperty(ContextHelper.currentTenantId(), key, scope,
+        scopeValue, true);
     return this.projection(Property.class, config);
   }
 
@@ -50,8 +50,8 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
   public Map<String, Property> getGroupProperties(String group, @Nonnull final Scope scope, String scopeValue) {
     final Map<String, Property> props = new HashMap<>(8);
     group = Strings.CS.appendIfMissing(group, ".", ".");
-    var config = configRepository().queryMapPropertiesByGroupInScope(ContextHelper.currentTenantId(), group,
-        scope.lowerScopes(true));
+    var config = configRepository().queryEffectiveProperties(ContextHelper.currentTenantId(), group, scope,
+        scopeValue);
     config.forEach((k, v) -> props.put(k, this.projection(Property.class, v)));
     return projection(Property.class, config);
   }
@@ -65,7 +65,7 @@ public abstract class ConfigurationService<T extends Configuration> extends Serv
    * @return
    */
   public Property saveProperty(String key, @Nonnull final Scope scope, String scopeValue, Object value) {
-    var config = configRepository().queryOnePropertyByKeyInScope(ContextHelper.currentTenantId(), key, scope)
+    var config = configRepository().queryEffectiveProperty(ContextHelper.currentTenantId(), key, scope, scopeValue, false)
         .orElseGet(() -> {
           var entity = newEntity();
           entity.setKey(key).setScope(scope).setScopeValue(scopeValue).setTenantId(ContextHelper.currentTenantId());

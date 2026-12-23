@@ -25,6 +25,7 @@ import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.core.security.DinoAuthSessionResolver.DinoAuthSession;
+import cn.dinodev.spring.core.entity.Code;
 import cn.dinodev.spring.core.sys.tenant.TenantService;
 import cn.dinodev.spring.core.sys.token.Token;
 import cn.dinodev.spring.core.sys.token.TokenPrincaple;
@@ -124,37 +125,51 @@ public class DinoAuthSessionResolver implements AuthSessionResolver<DinoAuthSess
     var prinStr = Token.extractPrinc(authzHeader);
     var tokenStr = Token.extractToken(authzHeader);
 
+    var princ = this.parsePrinc(prinStr);
+    if (princ == null) {
+      return null;
+    }
+
+    log.info("req http:{}", request.getRequestURL());
+    // 验证token是否有效
+    Assert.isTrue(this.tokenService.checkLoginToken(princ, tokenStr), Status.CODE.FAIL_INVALID_AUTH_TOKEN);
+
+    // 获取用户Service
+    var userType = this.userServiceProvider.resolveUserType(princ.getUserType());
+    Assert.notNull(userType, "user type not found");
+    var userService = this.userServiceProvider.resolveUserService(userType);
+    // 获取用户信息
+    var user = userService.getUserById(userType, princ.getUserId()).orElse(null);
+    Assert.notNull(user, Status.CODE.FAIL_USER_NOT_EXIST);
+    if (!Code.STATUS.OK.getName().equalsIgnoreCase(user.getStatus())) {
+      // 按未登录处理，使客户端清除登录态并回到登录页
+      log.warn("user {} of type {} is not active, token rejected", princ.getUserId(), princ.getUserType());
+      return null;
+    }
+
+    if (StringUtils.isNotBlank(princ.getTenantId())) {
+      // 检查租户是否存在
+      var tenant = this.tenantService.findTenantById(princ.getTenantId());
+      Assert.notNull(tenant, "tenant[id={}] not found", princ.getTenantId());
+    }
+    // URL 中的租户在 MVC 拦截器中才解析，由 TenantSupportInterceptor 与此处绑定的租户比对
+    var boundTenantId = userType.isTenantUser()
+        ? StringUtils.firstNonBlank(princ.getTenantId(), user.getTenantId())
+        : null;
+    // 用tokenId作为sessionId
+    var sessionId = this.tokenService.generateTokenId(princ);
+    var session = new DinoAuthSession(sessionId, user, this.authzInfoProvider, boundTenantId);
+    // 全部校验通过后才写入线程上下文，避免失败的请求把用户遗留在线程中
+    this.context.currentUser(user);
+    return session;
+  }
+
+  /** 解析凭据中的主体信息，格式不正确时返回 null，按未登录处理。 */
+  private TokenPrincaple parsePrinc(String princ) {
     try {
-      var princ = this.objectMapper.readValue(Base64.getUrlDecoder().decode(prinStr), TokenPrincaple.class);
-      log.info("req http:{}", request.getRequestURL());
-      // 验证token是否有效
-      Assert.isTrue(this.tokenService.checkLoginToken(princ, tokenStr), Status.CODE.FAIL_INVALID_AUTH_TOKEN);
-
-      // 获取用户Service
-      var userType = this.userServiceProvider.resolveUserType(princ.getUserType());
-      Assert.notNull(userType, "user type not found");
-      var userService = this.userServiceProvider.resolveUserService(userType);
-      // 获取用户信息
-      var user = userService.getUserById(userType, princ.getUserId()).orElse(null);
-      Assert.notNull(user, Status.CODE.FAIL_USER_NOT_EXIST);
-
-      if (StringUtils.isNotBlank(princ.getTenantId())) {
-        // 检查租户是否存在
-        var tenant = this.tenantService.findTenantById(princ.getTenantId());
-        Assert.notNull(tenant, "tenant[id={}] not found", princ.getTenantId());
-      }
-      // URL 中的租户在 MVC 拦截器中才解析，由 TenantSupportInterceptor 与此处绑定的租户比对
-      var boundTenantId = userType.isTenantUser()
-          ? StringUtils.firstNonBlank(princ.getTenantId(), user.getTenantId())
-          : null;
-      // 用tokenId作为sessionId
-      var sessionId = this.tokenService.generateTokenId(princ);
-      var session = new DinoAuthSession(sessionId, user, this.authzInfoProvider, boundTenantId);
-      // 全部校验通过后才写入线程上下文，避免失败的请求把用户遗留在线程中
-      this.context.currentUser(user);
-      return session;
-    } catch (JacksonException e) {
-      log.error("error occured while create AuthSession from[{}]", prinStr, e);
+      return this.objectMapper.readValue(Base64.getUrlDecoder().decode(princ), TokenPrincaple.class);
+    } catch (JacksonException | IllegalArgumentException e) {
+      log.warn("malformed auth credential: {}", e.getMessage());
       return null;
     }
   }

@@ -10,8 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +26,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
+import cn.dinodev.spring.core.sys.audit.AuditLogService;
+import cn.dinodev.spring.core.sys.audit.AuditLogRepository;
+import cn.dinodev.spring.core.sys.audit.AuditLogAspect;
+import cn.dinodev.spring.core.annotion.AuditLog;
+import cn.dinodev.spring.commons.utils.AsyncWorker;
+import cn.dinodev.spring.commons.sys.UserType;
+import cn.dinodev.spring.commons.sys.User;
+import cn.dinodev.spring.commons.context.DinoContext;
 import cn.dinodev.spring.commons.Scope;
 import cn.dinodev.spring.commons.context.DinoContextThreadLocalImpl;
 import cn.dinodev.spring.commons.page.PageRequest;
@@ -28,6 +41,7 @@ import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.core.flyway.migration.V2_2__DinoSpringCore;
 import cn.dinodev.spring.core.it.Fixtures.ItCategory;
 import cn.dinodev.spring.core.it.Fixtures.ItCategoryService;
+import cn.dinodev.spring.core.it.Fixtures.ItConfigRepository;
 import cn.dinodev.spring.core.it.Fixtures.ItConfigService;
 import cn.dinodev.spring.core.annotion.BindDict.DictFilds;
 import cn.dinodev.spring.core.modules.appclient.AppClientRepository;
@@ -88,6 +102,10 @@ class CorePostgresIntegrationTest {
   private AppClientRepository appClientRepository;
   @Autowired
   private V2_2__DinoSpringCore migration;
+  @Autowired
+  private AuditLogRepository auditLogRepository;
+  @Autowired
+  private ItConfigRepository configRepository;
   @Autowired
   private JdbcTemplate jdbc;
 
@@ -180,6 +198,58 @@ class CorePostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("刷新 Token：空的租户、设备、平台在登录与刷新时写法不同也能匹配；非空值必须一致")
+  void refreshWithBlankVariants() {
+    jdbc.update("DELETE FROM sys_token");
+    final var login = princ("", "u1");
+    login.setGuid("");
+    final var token = tokenService.genLoginToken(login, "secret");
+
+    assertTrue(tokenService.refreshLoginToken(princ(null, "u1"), "secret", token.getRefreshToken()).isEmpty(),
+        "other device must not match");
+    final var request = princ(null, "u1");
+    request.setGuid(null);
+    assertTrue(tokenService.refreshLoginToken(request, "secret", "wrong").isEmpty());
+    final var refreshed = tokenService.refreshLoginToken(request, "secret", token.getRefreshToken()).orElseThrow();
+    assertTrue(tokenService.checkLoginToken(login, refreshed.getToken()));
+    assertFalse(tokenService.checkLoginToken(login, token.getToken()), "old token replaced");
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM sys_token", Long.class));
+  }
+
+  @Test
+  @DisplayName("审计日志：平台用户无租户、用户租户与当前租户不同时都能保存")
+  void auditLog() {
+    jdbc.update("DELETE FROM sys_auditlog");
+    final var context = Mockito.mock(DinoContext.class);
+    final User<?> user = Mockito.mock(User.class);
+    Mockito.when(user.getUserType()).thenReturn(Mockito.mock(UserType.class));
+    Mockito.doReturn(user).when(context).currentUser();
+    final var factory = new AspectJProxyFactory(new Audited());
+    factory.setProxyTargetClass(true);
+    factory.addAspect(new AuditLogAspect(new AsyncWorker(), new AuditLogService(auditLogRepository), context));
+    final Audited audited = factory.getProxy();
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest("POST", "/x")));
+    try {
+      audited.work();
+      requestTenant("tb");
+      audited.work();
+      Mockito.when(user.getTenantId()).thenReturn("ta");
+      audited.work();
+    } finally {
+      RequestContextHolder.resetRequestAttributes();
+    }
+    assertEquals(Arrays.asList(null, "tb", "ta"),
+        jdbc.queryForList("SELECT tenant_id FROM sys_auditlog ORDER BY id", String.class));
+  }
+
+  static class Audited {
+    @AuditLog(business = "biz", op = "work")
+    public void work() {
+      // 只用于触发切面
+    }
+  }
+
+  @Test
   @DisplayName("IAM：授权去重、按租户隔离、分页、撤销全部角色；jsonb 权限列表")
   void iam() {
     jdbc.update("DELETE FROM iam_role; DELETE FROM iam_user_role");
@@ -202,6 +272,9 @@ class CorePostgresIntegrationTest {
     assertEquals(List.of("sys.iam:grant", "sys.user:read"), iamService.getUserPermissions("ta", "admin", "u1"));
     assertEquals(1, iamService.listUserRoles("ta", "admin", "u1", PageRequest.of(0, 10)).getTotalElements());
 
+    assertEquals(0, iamService.revokeRoles("ta", "admin", "u1", List.of()));
+    assertEquals(0, iamService.revokeRoles("ta", "admin", "u1", null));
+    assertEquals(List.of("admin"), iamService.getUserRoles("ta", "admin", "u1"), "empty list revokes nothing");
     iamService.revokeUserRoles("ta", "admin", "u1");
     assertTrue(iamService.getUserRoles("ta", "admin", "u1").isEmpty(), "revokeUserRoles removes all roles");
   }
@@ -262,6 +335,32 @@ class CorePostgresIntegrationTest {
     assertNotNull(d.getId());
     assertEquals("根2", categoryService.getById(root.getId()).getName());
     assertEquals(4, categoryService.findCategory(root.getId(), null).size());
+  }
+
+  @Test
+  @DisplayName("配置：用户级按 scopeValue 区分，互不覆盖，缺失时继承租户级")
+  void configurationScopeValue() {
+    jdbc.update("DELETE FROM it_config");
+    requestTenant("ta");
+    final var user = Scope.DEFAULT.USER;
+    configService.saveProperty("ui.theme", user, "u1", "dark");
+    configService.saveProperty("ui.theme", user, "u2", "light");
+    configService.saveProperty("ui.theme", user, "u2", "blue");
+    configService.saveProperty("ui.theme", Scope.DEFAULT.PAGE, "home", "page");
+    assertEquals("dark", configService.getProperty("ui.theme", user, "u1").getValue());
+    assertEquals("blue", configService.getProperty("ui.theme", user, "u2").getValue());
+    assertNull(configService.getProperty("ui.theme", user, "u3"), "others' values are not visible");
+
+    configService.saveProperty("ui.theme", Scope.DEFAULT.TENANT, "ta", "tenant");
+    configService.saveProperty("ui.theme", Scope.DEFAULT.TENANT, null, "tenant2");
+    assertEquals("tenant2", configService.getProperty("ui.theme", user, "u3").getValue());
+    assertEquals("dark", configService.getGroupProperties("ui", user, "u1").get("theme").getValue());
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM it_config", Long.class));
+
+    configRepository.removeProperty("ta", "ui.theme", user, "u3");
+    configRepository.removeProperty("ta", "ui.theme", user, "u1");
+    assertEquals("tenant2", configService.getProperty("ui.theme", user, "u1").getValue());
+    assertEquals("blue", configService.getProperty("ui.theme", user, "u2").getValue());
   }
 
   @Test

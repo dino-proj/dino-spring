@@ -7,10 +7,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.Nonnull;
 
+import org.apache.commons.lang3.StringUtils;
+
+import cn.dinodev.sql.builder.WhereGroup;
 import cn.dinodev.spring.commons.Scope;
 import cn.dinodev.spring.data.repository.DinoRepository;
 import cn.dinodev.spring.data.repository.NoRepositoryBean;
@@ -58,6 +62,65 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
   default Optional<T> queryOnePropertyByKeyInScope(String tenantId, String key, @Nonnull final Scope... scopes) {
     var props = queryPropertiesByKeyInScope(tenantId, key, scopes);
     return props.stream().reduce(this::prorityProperty);
+  }
+
+  /**
+   * 查询在指定作用域下生效的一个属性，匹配规则见 {@link #matchScope}
+   *
+   * @param tenantId
+   * @param key
+   * @param scope 作用域
+   * @param scopeValue 作用域的值，如用户ID
+   * @param inherit 该作用域没有配置时，是否继承更低级别的作用域
+   * @return
+   */
+  default Optional<T> queryEffectiveProperty(String tenantId, String key, @Nonnull Scope scope, String scopeValue,
+      boolean inherit) {
+    return DataScope.runAsTenant(tenantId,
+        () -> list(select().eq(column("conf_key"), key).anyOf(g -> matchScope(g, scope, scopeValue, inherit))))
+            .stream().reduce(this::prorityProperty);
+  }
+
+  /**
+   * 查询在指定作用域下生效的、以group开头的属性，匹配规则见 {@link #matchScope}
+   *
+   * @param tenantId
+   * @param group
+   * @param scope 作用域
+   * @param scopeValue 作用域的值，如用户ID
+   * @return 以去掉 group 前缀的 Key 为键
+   */
+  default Map<String, T> queryEffectiveProperties(String tenantId, String group, @Nonnull Scope scope,
+      String scopeValue) {
+    return DataScope.runAsTenant(tenantId,
+        () -> list(
+            select().startsWith(column("conf_key"), group).anyOf(g -> matchScope(g, scope, scopeValue, true))))
+                .stream().collect(Collectors.toMap(p -> p.getKey().substring(group.length()), Function.identity(),
+                    this::prorityProperty));
+  }
+
+  /**
+   * 作用域匹配条件。
+   *
+   * <p>系统级与租户级在一个租户内只有一份，忽略其 scope_value；其他作用域必须与 scopeValue 一致。
+   * 继承的作用域只匹配没有指定 scope_value 的配置，因为无法得知调用方属于其中哪一个。
+   */
+  private void matchScope(WhereGroup group, Scope scope, String scopeValue, boolean inherit) {
+    for (var item : inherit ? scope.lowerScopes(true) : new Scope[] { scope }) {
+      if (Scope.DEFAULT.SYS.getName().equals(item.getName()) || Scope.DEFAULT.TENANT.getName().equals(item.getName())) {
+        group.eq(column("scope"), item.getName());
+        continue;
+      }
+      var value = item.getName().equals(scope.getName()) ? scopeValue : null;
+      group.allOf(g -> {
+        g.eq(column("scope"), item.getName());
+        if (StringUtils.isBlank(value)) {
+          g.anyOf(blank -> blank.isNull(column("scope_value")).eq(column("scope_value"), ""));
+        } else {
+          g.eq(column("scope_value"), value);
+        }
+      });
+    }
   }
 
   /**
@@ -129,6 +192,6 @@ public interface ConfigurationRepository<T extends Configuration> extends DinoRe
    * @param scopeValue
    */
   default void removeProperty(String tenantId, String key, @Nonnull Scope scope, String scopeValue) {
-    queryOnePropertyByKeyInScope(tenantId, key, scope).ifPresent(c -> this.deleteById(c.getId()));
+    queryEffectiveProperty(tenantId, key, scope, scopeValue, false).ifPresent(c -> this.deleteById(c.getId()));
   }
 }

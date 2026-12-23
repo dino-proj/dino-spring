@@ -16,6 +16,7 @@ import cn.dinodev.spring.commons.sys.Tenant;
 import cn.dinodev.spring.commons.sys.User;
 import cn.dinodev.spring.commons.utils.Assert;
 import cn.dinodev.spring.core.annotion.param.ParamTenant;
+import cn.dinodev.spring.core.entity.Code;
 import cn.dinodev.spring.core.modules.login.LoginAuth;
 import cn.dinodev.spring.core.sys.token.TokenPrincaple;
 import cn.dinodev.spring.core.sys.user.UserService;
@@ -54,6 +55,7 @@ public interface LoginByRefreshtokenTenanted<U extends User<K>, K extends Serial
     UserService<U, K> userService = userServiceProvider().resolveUserService(userType);
     U user = userService.getUserById(userType, body.getUserId()).orElse(null);
     Assert.notNull(user, Status.CODE.FAIL_USER_NOT_EXIST);
+    Assert.isTrue(Code.STATUS.OK.getName().equalsIgnoreCase(user.getStatus()), Status.CODE.FAIL_LOGIN_DENNY);
 
     var pric = TokenPrincaple.builder().userId(body.getUserId()).userType(body.getUserType()).plt(req.getPlt())
         .guid(req.getGuid()).tenantId(tenant.getId()).build();

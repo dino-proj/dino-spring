@@ -96,6 +96,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - 支持 `spring.threads.virtual.enabled=true`（JDK 25 已无 `synchronized` pinning）；并发上限由 Hikari 连接池决定。框架代码不要用方法级 `synchronized` 保护 IO，不要自建线程池绕过 `TaskDecorator`。
 - 空值注解用 JSpecify（`org.jspecify.annotations`），不要用已废弃的 `org.springframework.lang.*`。
 - 框架默认配置放在 `DinoDefaultPropertiesEnvironmentPostProcessor`（优先级最低，应用可覆盖），不要写进下游项目的 yml。
+- 异常统一返回 `Response`，由 `code` 区分，不修改 HTTP 状态码（回调类接口会预先设置 500 以触发对方重试）。`Exception` 兜底只能放在 `FallbackExceptionHandler`，不要加进 `GlobalExceptionHandler`，否则 Spring 不再按 cause 匹配，被包装的业务异常会丢失 code。
 - MVC 参数校验复用 Boot 的 `defaultValidator`（`WebMvcConfig.getValidator`），校验定制用 `ValidationConfigurationCustomizer`；可选依赖的条件注解用 `@ConditionalOnClass(name = "...")`，不要引用类字面量。
 
 ## 6. 认证
@@ -103,6 +104,7 @@ public interface WalletRepository extends DinoRepository<WalletEntity, Long> {
 - token 解析在 `dino-spring-core` 的 `security/DinoAuthSessionResolver`：优先 `Authorization: Bearer <princ>;<token>`，其次自定义头部（`dino.spring.security.auth-header-name`，默认 `D-auth-token`）；`bearer-enabled: false` 可关闭 Bearer。
 - 租户用户的会话绑定租户（`AuthSession.getBoundTenantId()`），由 `TenantSupportInterceptor` 与路径中的 `tenant_id` 比对。
 - token 入库有明文与 `sha256:` 摘要两种格式（`TokenSecrets`），密码有历史 HMAC-SHA1 与 `pbkdf2-sha256$` 两种（`PasswordHashes`）：必须同时兼容，带前缀的值不能与请求中的值直接比较；按 token 查询用 `TokenService.findByToken`，不要直接 `eq("token", ...)`。新格式默认不写入（滚动发布时旧节点不识别）。
+- 状态不是 `ok` 的用户，会话解析返回 null（602，客户端据此回到登录页），刷新 token 返回 601。
 - 控制器内自调用不经过权限切面，需要校验时用 `ControllerProxies.of(this)`。
 - 响应加密（`dino.spring.response.encrypt`）默认关闭，开启时必须配置 16/24/32 字节的 `aes-key`。
 

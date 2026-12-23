@@ -75,6 +75,7 @@ class TenantBindingTest {
     when(type.getType()).thenReturn("staff");
     final User user = mock(User.class);
     when(user.getId()).thenReturn("u1");
+    when(user.getStatus()).thenReturn("ok");
     when(user.getTenantId()).thenReturn("ta");
     when(user.getUserType()).thenReturn(type);
     final UserService userService = mock(UserService.class);

@@ -5,6 +5,8 @@ package cn.dinodev.spring.core.sys.token;
 
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
@@ -149,22 +151,36 @@ public class TokenService extends ServiceBase<TokenEntity, String> {
    * @return
    */
   public Optional<Token> refreshLoginToken(TokenPrincaple princ, String secretKey, String refreshToken) {
-    var tokenEntity = inTokenScope(princ, () -> this.tokenRepository.findById(this.generateTokenId(princ)));
-    // 不存在
-    if (tokenEntity.isEmpty()) {
-      return Optional.empty();
+    // 不同登录入口对空的租户、设备、平台分别存为 null 或空字符串，得到的 Token ID 不同，逐一匹配登录时的写法
+    for (var candidate : blankVariants(princ)) {
+      var existing = inTokenScope(candidate, () -> this.tokenRepository.findById(this.generateTokenId(candidate)));
+      if (existing.isPresent() && !isExpired(existing.get(), existing.get().getRefreshExpiresIn())
+          && TokenSecrets.matches(existing.get().getRefreshToken(), refreshToken)) {
+        return Optional.ofNullable(this.genLoginToken(candidate, secretKey));
+      }
     }
-    var existingToken = tokenEntity.get();
-    // 已过期
-    if (isExpired(existingToken, existingToken.getRefreshExpiresIn())) {
-      return Optional.empty();
-    }
-    if (!TokenSecrets.matches(existingToken.getRefreshToken(), refreshToken)) {
-      return Optional.empty();
-    }
+    return Optional.empty();
+  }
 
-    return Optional.ofNullable(this.genLoginToken(princ, secretKey));
+  /** 原值排在最前；非空字段不变。 */
+  private static List<TokenPrincaple> blankVariants(TokenPrincaple princ) {
+    var variants = new ArrayList<TokenPrincaple>();
+    for (var tenantId : blankVariants(princ.getTenantId())) {
+      for (var guid : blankVariants(princ.getGuid())) {
+        for (var plt : blankVariants(princ.getPlt())) {
+          variants.add(TokenPrincaple.builder().tenantId(tenantId).userType(princ.getUserType())
+              .userId(princ.getUserId()).guid(guid).plt(plt).build());
+        }
+      }
+    }
+    return variants;
+  }
 
+  private static List<String> blankVariants(String value) {
+    if (StringUtils.isNotBlank(value)) {
+      return List.of(value);
+    }
+    return value == null ? Arrays.asList(null, "") : Arrays.asList(value, null);
   }
 
   /**

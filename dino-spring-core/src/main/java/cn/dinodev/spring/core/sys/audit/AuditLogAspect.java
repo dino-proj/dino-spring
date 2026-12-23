@@ -21,6 +21,7 @@ import cn.dinodev.spring.commons.response.Status;
 import cn.dinodev.spring.commons.utils.AsyncWorker;
 import cn.dinodev.spring.commons.utils.IpUtils;
 import cn.dinodev.spring.core.annotion.AuditLog;
+import cn.dinodev.spring.data.scope.DataScope;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.stereotype.Component;
@@ -87,7 +88,7 @@ public class AuditLogAspect {
     }
     auditLog.setStatusCode(code).setErrorMsg(errorMsg);
     // 异步保存操作日志
-    asyncWorker.exec(() -> auditLogService.save(auditLog));
+    this.saveAsync(auditLog);
   }
 
   /**
@@ -117,7 +118,7 @@ public class AuditLogAspect {
     }
     auditLog.setStatusCode(code).setErrorMsg(StringUtils.left(errorMsg, maxLength));
     // 异步保存操作日志
-    asyncWorker.exec(() -> auditLogService.save(auditLog));
+    this.saveAsync(auditLog);
   }
 
   /**
@@ -151,6 +152,10 @@ public class AuditLogAspect {
       auditLog.setUserType(currentUser.getUserType().toString()).setUserId(String.valueOf(currentUser.getId()))
           .setUserDisplayname(currentUser.getDisplayName()).setTenantId(currentUser.getTenantId());
     }
+    if (StringUtils.isBlank(auditLog.getTenantId())) {
+      // 平台用户没有所属租户，记录其正在操作的租户（可能为空）
+      auditLog.setTenantId(DataScope.currentTenantId().orElse(null));
+    }
 
     // 补充注解信息
     Method method = ((org.aspectj.lang.reflect.MethodSignature) joinPoint.getSignature()).getMethod();
@@ -168,6 +173,11 @@ public class AuditLogAspect {
     auditLog.setBusiness(businessObj).setOperation(auditLogAnno.op());
 
     return auditLog;
+  }
+
+  /** 租户已写入日志实体，以系统身份保存：平台用户可能没有当前租户，用户所属租户也可能与当前租户不同。 */
+  private void saveAsync(AuditLogEntity auditLog) {
+    asyncWorker.exec(() -> DataScope.runAsSystem("save audit log", () -> auditLogService.save(auditLog)));
   }
 
   /**

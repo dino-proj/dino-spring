@@ -203,8 +203,7 @@ public class MinioOssService implements OssService {
 
   @Override
   public int trasferObject(String bucket, String objectName, OutputStream out) throws IOException {
-    try {
-      var in = minioClient.getObject(GetObjectArgs.builder().bucket(bucket).object(objectName).build());
+    try (var in = minioClient.getObject(GetObjectArgs.builder().bucket(bucket).object(objectName).build())) {
       return IOUtils.copy(in, out);
     } catch (InvalidKeyException | ErrorResponseException | InsufficientDataException | InternalException
         | InvalidResponseException | NoSuchAlgorithmException | ServerException | XmlParserException

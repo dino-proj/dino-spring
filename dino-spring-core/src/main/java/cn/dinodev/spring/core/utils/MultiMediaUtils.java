@@ -192,9 +192,12 @@ public class MultiMediaUtils {
    */
   public static long getAudioDuration(InputStream input) throws IOException, EncoderException {
     var tempFile = FileUtils.getFile(FileUtils.getTempDirectory(), UUID.randomUUID().toString());
-    FileUtils.copyToFile(input, tempFile);
-    var mediaInfo = new MultimediaObject(tempFile).getInfo();
-    return mediaInfo.getDuration();
+    try {
+      FileUtils.copyToFile(input, tempFile);
+      return new MultimediaObject(tempFile).getInfo().getDuration();
+    } finally {
+      FileUtils.deleteQuietly(tempFile);
+    }
   }
 
   /**

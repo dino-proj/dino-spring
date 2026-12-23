@@ -81,6 +81,11 @@ java spring项目maven pom.xml配置如下：
   - 仓库构建器通过 JOIN / FROM / 子查询引入的租户表必须各自受限，否则抛 `IllegalStateException`：行级租户表需要 `别名.tenant_id = 当前租户`（或与已受限表的 `tenant_id` 相等），表级 / schema 级必须是当前租户的物理表。推荐连接子查询 `selectFrom(Other.class, null)`；确需跨租户时用 `DataScope.runAsSystem`。
   - 租户用户访问其他租户的 `/{tenant_id}/...` 路径返回无权限；`AuthSession` 新增 `getBoundTenantId()`（默认 null，不限制）。
 - **Token**：新签发的 token / refresh token 改为 256 位随机值，已签发的继续有效。`dino.spring.module.login.token.store-hashed=true` 时以 SHA-256 摘要入库（默认 false），已有明文在下次校验时转换，有效期不变；开启前须满足：所有节点已升级，且直接按 `token` 列查询的代码已改用 `TokenService.findByToken`。
+- **异常响应**：未单独处理的异常（如 `IllegalStateException`）、请求体格式错误、缺少参数等，原来返回空内容，现在统一返回 `Response`，HTTP 状态为 200，由 `code` 区分（系统异常 5000、参数错误 4000）；地址不存在仍为 404。接口预先设置的状态码不会被覆盖。应用自己的 `@ControllerAdvice` 需标注 `@Order`（小于 `LOWEST_PRECEDENCE`）才能先于兜底处理器生效。
+- **用户禁用**：状态不是 `ok` 的用户，已签发的 token 立即失效（按未登录返回 602），也不能再刷新。`UserService.getUserById` 返回的对象必须带有 `status`。
+- **撤销角色**：`revokeRoles` / `removeUserRoles` 传空列表时不再删除全部角色；需要全部删除时用 `revokeUserRoles` / `removeAllUserRoles`。
+- **配置服务**：`ConfigurationService` 按 `scopeValue` 区分用户级、页面级配置（原来会互相覆盖）；系统级、租户级忽略 `scopeValue`；继承时不采用指定了 `scopeValue` 的页面级配置。
+- **本地存储**：`LocalOssService` 自动创建父目录；桶名或对象名越出存储目录时抛 `IOException`。
 - **密码**：历史哈希（HMAC-SHA1）继续可用；新增加盐慢哈希 `PasswordHashes.encode`。所有节点升级后，覆盖 `UserService.upgradePasswordHash` 即可在用户登录时逐步升级。
 - **权限**：`CrudControllerBase` 的 `status` 接口把逻辑删除实体设为 `deleted` 时按 `dels` 处理，除 `:execute` 外还需要 `:delete` 权限；`@CheckPermission` 不再要求 `@CheckResource`；未登录一律拒绝；`@CheckIgnore` 可同时忽略多种检查。
 - **短信验证码**：同一手机号默认 60 秒内只能发送一次（`dino.spring.module.sms.captcha.send-interval`，0 为不限制），错误 5 次失效（`max-attempts`），验证成功后立即失效。

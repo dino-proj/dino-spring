@@ -130,7 +130,7 @@ public class IamService {
    * @return 撤销的角色数量
    */
   public int revokeUserRoles(String tenantId, String userType, String userId) {
-    return revokeRoles(tenantId, userType, userId, List.of());
+    return userRoleRepository.removeAllUserRoles(tenantId, userType, userId);
   }
 
 }

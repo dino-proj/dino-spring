@@ -39,9 +39,6 @@ public class OpenApiAutoConfiguration {
   @Value("${spring.application.version:#{null}}")
   private String apiVersion;
 
-  @Value("${spring.application.description:#{null}}")
-  private String apiDescription;
-
   @Bean
   OpenApiCustomizer openApiCustomiser(ObjectProvider<Info> infoProvider, ObjectProvider<Contact> contactProvider,
       ObjectProvider<License> licenseProvider, ObjectProvider<Server> serverProvider) {
@@ -55,7 +52,7 @@ public class OpenApiAutoConfiguration {
       if (Objects.isNull(info)) {
         info = new Info()
             .title(StringUtils.capitalize(this.apiName) + " Open API")
-            .description(Objects.toString(this.apiDescription, "开放API"))
+            .description("开放API")
             .version(this.apiVersion);
 
       }

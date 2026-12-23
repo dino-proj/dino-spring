@@ -86,6 +86,7 @@ java spring项目maven pom.xml配置如下：
 - **撤销角色**：`revokeRoles` / `removeUserRoles` 传空列表时不再删除全部角色；需要全部删除时用 `revokeUserRoles` / `removeAllUserRoles`。
 - **配置服务**：`ConfigurationService` 按 `scopeValue` 区分用户级、页面级配置（原来会互相覆盖）；系统级、租户级忽略 `scopeValue`；继承时不采用指定了 `scopeValue` 的页面级配置。
 - **本地存储**：`LocalOssService` 自动创建父目录；桶名或对象名越出存储目录时抛 `IOException`。
+- **OpenAPI 文档**：不再读取 `spring.application.description`，可从配置中删除；`spring.application.version` 改为可选。需要自定义标题、说明时声明 `Info` Bean。
 - **密码**：历史哈希（HMAC-SHA1）继续可用；新增加盐慢哈希 `PasswordHashes.encode`。所有节点升级后，覆盖 `UserService.upgradePasswordHash` 即可在用户登录时逐步升级。
 - **权限**：`CrudControllerBase` 的 `status` 接口把逻辑删除实体设为 `deleted` 时按 `dels` 处理，除 `:execute` 外还需要 `:delete` 权限；`@CheckPermission` 不再要求 `@CheckResource`；未登录一律拒绝；`@CheckIgnore` 可同时忽略多种检查。
 - **短信验证码**：同一手机号默认 60 秒内只能发送一次（`dino.spring.module.sms.captcha.send-interval`，0 为不限制），错误 5 次失效（`max-attempts`），验证成功后立即失效。

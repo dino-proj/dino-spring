@@ -11,6 +11,8 @@
   <url>https://dinodev.cn/</url>
 
   <properties>
+    <!-- 本模块没有 Java 源码，仅用于避免 IDE 按默认的 1.8 校验 -->
+    <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 

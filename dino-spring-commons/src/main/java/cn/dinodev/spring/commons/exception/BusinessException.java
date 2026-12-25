@@ -106,4 +106,13 @@ public class BusinessException extends RuntimeException {
   public static BusinessException of(@Nonnull Status status, @Nullable Throwable cause) {
     return new BusinessException(status.getCode(), status.getMsg(), null, cause);
   }
+
+  /**
+   * 包含错误信息，便于日志排查；不输出附加数据，避免其中的敏感内容写入日志。
+   * @return 类名、错误编码与错误信息
+   */
+  @Override
+  public String toString() {
+    return getClass().getName() + "(code=" + code + "): " + getLocalizedMessage();
+  }
 }

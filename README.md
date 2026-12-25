@@ -55,7 +55,7 @@ java spring项目maven pom.xml配置如下：
   <parent>
     <groupId>cn.dinodev</groupId>
     <artifactId>dinodev-spring-boot-starter-parent</artifactId>
-    <version>4.2.1.3</version>
+    <version>4.2.1.4</version>
   </parent>
   <groupId>your group id</groupId>
   <artifactId>your artifact id</artifactId>
@@ -70,6 +70,10 @@ java spring项目maven pom.xml配置如下：
 </project>
 ```
 ## 📝 升级说明
+
+### 4.2.1.4
+
+- **业务异常日志**：`BusinessException.toString()` 输出错误信息（`类名(code=编码): 信息`），此前只有编码；附加数据 `data` 不再输出，避免敏感内容写入日志。
 
 ### 4.2.1.3
 
